@@ -97,7 +97,7 @@ drawTable tbl varS rcs = do
         writeText " |"
         flush >> newline
     let lineChar
-          | row == tbl ^. tableHeader = '='
+          | row /= 0 && row == tbl ^. tableHeader = '='
           | row + 1 == tbl ^. tableFooter && row /= nrows = '='
           | row == nrows && tbl ^. tableFooter <= nrows = '='
           | otherwise = '-'

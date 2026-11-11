@@ -116,7 +116,7 @@ removeIDs bk = bk
 mapOrgNote :: (MonadKorrvigs m) => Id -> Set Text -> Text -> Int -> A.ASTPlate m
 mapOrgNote note orgIds title shiftLvl =
   A.ASTPlate
-    { A.block = pure . fixAttrs,
+    { A.block = pure . fixDefs . fixAttrs,
       A.inline = importAttachments note orgIds title . fixAttrsInlines,
       A.header = pure . prepareHeader shiftLvl
     }
@@ -232,3 +232,12 @@ fixAttrsInlines :: A.Inline -> A.Inline
 fixAttrsInlines (A.Code attr txt) = A.Code (fixAttr attr) txt
 fixAttrsInlines (A.Link attr inls i vw) = A.Link (fixAttr attr) inls i vw
 fixAttrsInlines inl = inl
+
+fixDefs :: A.Block -> A.Block
+fixDefs (A.DefinitionList defs) = A.BulletList $ defToItem <$> defs
+  where
+    defToItem :: ([A.Inline], [[A.Block]]) -> [A.Block]
+    defToItem (it, [(A.Para df : dfs)]) =
+      [A.Para ([A.Styled A.Emph it, A.Plain ": "] ++ df)] ++ dfs
+    defToItem (it, dfs) = [A.Para [A.Styled A.Emph it, A.Plain ":"]] ++ mconcat dfs
+fixDefs bk = bk

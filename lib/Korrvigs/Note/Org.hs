@@ -58,7 +58,7 @@ importOrgFileImpl entrySpec org = do
   -- Load org file
   contentE <- liftIO $ (try $ TIO.readFile org :: IO (Either SomeException Text))
   content <- throwEither (\e -> KMiscError . T.pack $ "IO error: " <> show e) contentE
-  fileE <- liftIO $ runIO $ readOrg def $ "#+OPTIONS: H:9\n" <> content
+  fileE <- liftIO $ runIO $ readOrg def $ insertOptions content
   file@(Pandoc meta _) <- throwEither (\e -> KMiscError . T.pack $ "Pandoc error: " <> show e) fileE
   titleV <- throwMaybe (KMiscError "Org note has no title") $ M.lookup "title" $ unMeta meta
   let title = metaAsText titleV
@@ -104,6 +104,15 @@ importOrgFileImpl entrySpec org = do
   updateImpl note $ pure . (updContent . (A.docMtdt . at (mtdtName RoamRefs) %~ updRefs))
   syncFileOfKind (entry ^. entryName) (note ^. notePath) (entry ^. entryId) Kd.Note
   pure i
+
+insertOptions :: Text -> Text
+insertOptions txt = case T.lines txt of
+  lns@(":PROPERTIES:" : _) -> T.unlines $ insertAfterEnd lns
+  _ -> "#+OPTIONS: H:9\n" <> txt
+  where
+    insertAfterEnd (":END:" : lns) = ":END:" : "#+OPTIONS: H:9" : lns
+    insertAfterEnd (ln : lns) = ln : insertAfterEnd lns
+    insertAfterEnd [] = []
 
 findIDs :: Block -> Set Text
 findIDs (Header _ (i, _, _) _) | not (T.null i) = S.singleton i

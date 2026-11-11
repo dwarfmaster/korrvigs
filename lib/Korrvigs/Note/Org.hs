@@ -208,11 +208,12 @@ fixAttr :: A.Attr -> A.Attr
 fixAttr (A.MkAttr i classes vals) =
   A.MkAttr
     { A._attrId = if hasSpc i then "" else i,
-      A._attrClasses = filter (not . hasSpc) classes,
+      A._attrClasses = filter (not . classToRemove) classes,
       A._attrMtdt = M.filterWithKey (\k _ -> not $ hasSpc k) vals
     }
   where
     hasSpc = T.elem ' '
+    classToRemove cls = hasSpc cls || cls == "verbatim"
 
 prepareHeader :: Int -> A.Header -> A.Header
 prepareHeader shiftLvl hd =

@@ -296,6 +296,7 @@ bkBlocksImpl _ f bk@(CodeBlock _ _) = f bk
 bkBlocksImpl _ f bk@(Embed _) = f bk
 bkBlocksImpl _ f bk@(EmbedHeader _ _) = f bk
 bkBlocksImpl _ f bk@(Collection _ _ _) = f bk
+bkBlocksImpl _ f bk@(Syndicate _ _ _ _) = f bk
 bkBlocksImpl p _ bk = block (multiplate p) bk
 
 -- Traversal over all blocks in block, not descending into headers

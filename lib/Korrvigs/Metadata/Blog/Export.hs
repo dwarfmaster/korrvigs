@@ -6,6 +6,8 @@ import Control.Monad.RWS.Strict
 import Control.Monad.Trans.Except
 import Control.Monad.Trans.Maybe
 import Data.Aeson.Lens
+import Data.Array hiding ((!))
+import qualified Data.Array as Arr
 import qualified Data.ByteString as BS
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Default as D
@@ -29,7 +31,7 @@ import Korrvigs.Note hiding (code, sub)
 import Korrvigs.Utils
 import Korrvigs.Utils.JSON
 import qualified Korrvigs.Web.Widgets as Wdgs
-import Opaleye
+import Opaleye hiding (Table, table)
 import qualified Opaleye as O
 import Text.Blaze
 import Text.Blaze.Html5
@@ -299,7 +301,7 @@ renderBlock (Sub hd) = do
   let hdr = h lvl (toMarkup $ hd ^. hdTitle)
   content <- shiftOffset lvl $ renderBlocks $ hd ^. hdContent
   pure $ hdr <> content
-renderBlock (Table _) = pure mempty
+renderBlock (Table tbl) = renderTable tbl
 
 h :: Int -> Html -> Html
 h 1 = h1
@@ -394,3 +396,38 @@ renderInline (Sidenote note) = do
   let lnk = a (toMarkup $ show idx) ! A.href (toValue $ "#" <> ftContentId)
   pure $ span lnk ! A.class_ "footnote" ! A.id (toValue ftId)
 renderInline (Check _) = pure mempty
+
+renderTable :: (MonadKorrvigs m) => Table -> RenderMonad m Html
+renderTable tbl = do
+  renderedRows <- mapM (\row -> renderTableRow (isHeader row) cells row) rows
+  renderedCaption <- renderBlocks $ tbl ^. tableCaption
+  pure $
+    figure $
+      mconcat
+        [ table $ mconcat $ tr <$> renderedRows,
+          figcaption renderedCaption
+        ]
+  where
+    hd = tbl ^. tableHeader
+    ft = tbl ^. tableFooter
+    cells = tbl ^. tableCells
+    isHeader row = row <= hd || row >= ft
+    nrows = bounds cells ^. _2 . _2
+    rows = [1 .. nrows]
+
+renderTableRow :: (MonadKorrvigs m) => Bool -> Array (Int, Int) Cell -> Int -> RenderMonad m Html
+renderTableRow isHeader cells row =
+  fmap mconcat $ forM [1 .. ncols] $ \cl -> do
+    let cell = (Arr.!) cells (cl, row)
+    if cell ^. cellOrig == (cl, row)
+      then do
+        let applyColSpan = mkSpan A.colspan $ cell ^. cellWidth
+        let applyRowSpan = mkSpan A.rowspan $ cell ^. cellHeight
+        content <- renderBlocks $ cell ^. cellData
+        let container = if isHeader then th else td
+        pure $ applyColSpan $ applyRowSpan $ container content
+      else pure mempty
+  where
+    ncols = bounds cells ^. _2 . _1
+    mkSpan :: (AttributeValue -> Attribute) -> Int -> Html -> Html
+    mkSpan attr v tblCase = if v > 1 then tblCase ! attr (toValue v) else tblCase

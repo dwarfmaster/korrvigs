@@ -67,6 +67,7 @@ data Executable
   | CPPLang
   | NixData
   | Python
+  | MatPlotLibPlot
   | Lua
   | Julia
   | Dhall
@@ -233,6 +234,23 @@ mkExeProc NixData stp args _ =
     nixEscape arg = "\"" <> T.replace "\"" "\\\"" (T.replace "\\" "\\\\" arg) <> "\""
 mkExeProc Python stp args _ =
   noCompile "code.py" $ procArgs "python3" stp $ "code.py" : args
+mkExeProc MatPlotLibPlot stp args tp =
+  ExeProc
+    { _exeCode = "code.py",
+      _exeCompileScript =
+        Just
+          [trimming|
+      python3 $flags code.py $bashArgs
+    |],
+      _exeRun = proc "cat" [T.unpack outfile]
+    }
+  where
+    flags = bashFlags $ stp ^. runStpFlags
+    bashArgs = bashFlags args
+    outfile = case tp of
+      ScalarImage -> "out.jpg"
+      ScalarGraphic -> "out.png"
+      _ -> "out.svg"
 mkExeProc Lua stp args _ =
   noCompile "code.lua" $ procArgs "lua" stp $ "code.lua" : args
 mkExeProc Julia stp args _ =
@@ -438,6 +456,7 @@ hashRunnable hashEntry hashComp curId rbl = fmap doHash . execWriterT $ do
     buildExe CPPLang = stringUtf8 "cpp"
     buildExe NixData = stringUtf8 "nix"
     buildExe Python = stringUtf8 "python"
+    buildExe MatPlotLibPlot = stringUtf8 "mathplotlib"
     buildExe Lua = stringUtf8 "lua"
     buildExe Julia = stringUtf8 "julia"
     buildExe Dhall = stringUtf8 "dhall"

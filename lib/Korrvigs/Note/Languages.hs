@@ -68,6 +68,7 @@ knownLanguages =
     l "ocaml" "ml" (j OCaml) (j "ocaml") (j "Objective Caml"),
     l "prolog" "pl" (j SwiProlog) (j "prolog") (j "Prolog"),
     l "python" "py" (j Python) (j "python") (j "Python"),
+    l "mathplotlib" "py" (j MatPlotLibPlot) (j "python") (j "Python"),
     l "raku" "raku" (j Raku) (j "raku") (j "Raku"),
     l "perl" "pl" (j Perl) (j "perl") (j "Perl"),
     l "r" "r" n (j "r") (j "R Script"),

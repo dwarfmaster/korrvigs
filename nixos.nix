@@ -90,7 +90,7 @@ overlay: {
     pkgs.graphviz
     pkgs.gcc
     pkgs.nix
-    pkgs.python3
+    (pkgs.python3.withPackages (ppkgs: [ppkgs.numpy ppkgs.matplotlib]))
     pkgs.luajit
     pkgs.julia
     pkgs.dhall-json

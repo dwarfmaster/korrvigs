@@ -28,6 +28,7 @@
       pkgs.openscad
       pkgs.assimp
       pkgs.povray
+      (pkgs.python3.withPackages (ppkgs: [ppkgs.numpy ppkgs.matplotlib]))
     ];
 
     static = pkgs.callPackage ./static.nix {};

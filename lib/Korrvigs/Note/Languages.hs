@@ -60,6 +60,7 @@ knownLanguages =
     -- Languages
     l "c" "c" (j CLang) (j "c_cpp") (j "C"),
     l "cpp" "cpp" (j CPPLang) (j "c_cpp") (j "C++"),
+    l "csharp" "cs" n (j "csharp") (j "C#"),
     l "haskell" "hs" (j Haskell) (j "haskell") (j "Haskell"),
     l "rust" "rs" (j Rust) (j "rust") (j "Rust"),
     l "zig" "zig" n (j "zig") (j "Zig"),

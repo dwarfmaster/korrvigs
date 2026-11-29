@@ -69,14 +69,10 @@ makeLenses ''NewEntry
 instance Default NewEntry where
   def = NewEntry [] Nothing Nothing Nothing M.empty [] False [] Nothing Nothing
 
-zonedTimeFromDay :: TimeZone -> Day -> ZonedTime
-zonedTimeFromDay tz day =
-  ZonedTime (LocalTime day (TimeOfDay 12 0 0)) tz
-
 useDate :: (MonadIO m) => NewEntry -> Maybe ZonedTime -> m (Maybe ZonedTime)
 useDate ne dt = do
   tz <- liftIO getCurrentTimeZone
-  let zdt = zonedTimeFromDay tz <$> ne ^. neDate
+  let zdt = dayToZonedTime tz <$> ne ^. neDate
   if isValidDate zdt
     then pure $ mplus zdt dt
     else pure dt
@@ -97,7 +93,7 @@ applyNewEntry ne idmk = do
   pure $ f idmk
   where
     setTitle = maybeOrNull T.null id (idTitle ?~) $ ne ^. neTitle
-    setDate tz = maybe id ((idDate ?~) . zonedTimeFromDay tz) $ ne ^. neDate
+    setDate tz = maybe id ((idDate ?~) . dayToZonedTime tz) $ ne ^. neDate
     setParent = maybe id (idParent ?~) $ listToMaybe $ ne ^. neParents
     setLanguage = maybeOrNull T.null id (idLanguage ?~) $ ne ^. neLanguage
 

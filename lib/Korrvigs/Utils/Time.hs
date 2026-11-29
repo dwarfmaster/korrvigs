@@ -27,7 +27,7 @@ fromGreg :: (Integral yr) => yr -> Maybe MonthOfYear -> Maybe DayOfMonth -> Day
 fromGreg year month day = fromGregorian (toInteger year) (fromMaybe 1 month) (fromMaybe 1 day)
 
 dayToZonedTime :: TimeZone -> Day -> ZonedTime
-dayToZonedTime tz day = ZonedTime (LocalTime day (TimeOfDay 0 0 0)) tz
+dayToZonedTime tz day = ZonedTime (LocalTime day (TimeOfDay 12 0 0)) tz
 
 zonedDay :: ZonedTime -> Day
 zonedDay = localDay . zonedTimeToLocalTime

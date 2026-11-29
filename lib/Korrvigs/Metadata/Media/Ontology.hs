@@ -32,6 +32,7 @@ data MediaType
   | Chapter
   | Page
   | Game
+  | BoardGame
   | Movie
   | Episode
   | Video
@@ -87,6 +88,7 @@ displayMediaType Chapter = "chapter"
 displayMediaType Page = "page"
 displayMediaType Manga = "manga"
 displayMediaType Game = "game"
+displayMediaType BoardGame = "boardgame"
 displayMediaType Movie = "movie"
 displayMediaType Episode = "episode"
 displayMediaType Video = "video"

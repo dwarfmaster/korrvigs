@@ -144,6 +144,7 @@ library korrvigs-lib
     Korrvigs.Metadata.Contact
     Korrvigs.Metadata.Media
     Korrvigs.Metadata.Media.Arxiv
+    Korrvigs.Metadata.Media.BoardGameGeek
     Korrvigs.Metadata.Media.Export
     Korrvigs.Metadata.Media.GitHub
     Korrvigs.Metadata.Media.Hackernews
@@ -368,6 +369,7 @@ library korrvigs-lib
     , vector                ^>=0.13.1.0
     , xdg-basedir           ^>=0.2.2
     , xml-conduit           ^>=1.10.0.1
+    , xml-lens              ^>=0.3.1
     , xml-types             ^>=0.3.8
     , yaml                  ^>=0.11.11.2
     , yesod                 ^>=1.6.2.0

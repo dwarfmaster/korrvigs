@@ -14,7 +14,7 @@
 , skylighting, split, sqlite-simple, stm, tagsoup, template-haskell
 , temporary, text, text-builder, text-manipulate, time, tls
 , transformers, unix, utf8-string, vector, xdg-basedir, xml-conduit
-, xml-types, yaml, yesod, yesod-core, yesod-static
+, xml-lens, xml-types, yaml, yesod, yesod-core, yesod-static
 }:
 mkDerivation {
   pname = "korrvigs";
@@ -36,7 +36,7 @@ mkDerivation {
     random resourcet shakespeare skylighting split sqlite-simple stm
     tagsoup template-haskell temporary text text-builder
     text-manipulate time tls transformers unix utf8-string vector
-    xdg-basedir xml-conduit xml-types yaml yesod yesod-core
+    xdg-basedir xml-conduit xml-lens xml-types yaml yesod yesod-core
     yesod-static
   ];
   testHaskellDepends = [ base HUnit ];

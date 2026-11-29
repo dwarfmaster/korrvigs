@@ -72,6 +72,7 @@
             hpkgs.diagrams-svg
             hpkgs.diagrams-rasterific
             hpkgs.sqlite-simple
+            hpkgs.xml-lens
           ]);
 
           git-hooks.hooks = {

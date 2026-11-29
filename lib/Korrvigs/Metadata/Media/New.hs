@@ -23,6 +23,7 @@ import Korrvigs.Log (LogEventData (MiscEvent))
 import Korrvigs.Metadata
 import Korrvigs.Metadata.Media
 import qualified Korrvigs.Metadata.Media.Arxiv as AR
+import qualified Korrvigs.Metadata.Media.BoardGameGeek as BGG
 import qualified Korrvigs.Metadata.Media.GitHub as GH
 import qualified Korrvigs.Metadata.Media.Hackernews as HN
 import qualified Korrvigs.Metadata.Media.IETF as IETF
@@ -101,6 +102,7 @@ dispatchMedia nm = do
               mkDispatcher "MusicBrainz" (pure . MB.parseQuery) MB.queryMB,
               mkDispatcher "Youtube" (pure . Yt.parseQuery) Yt.queryYoutube,
               mkDispatcher "IETF" (pure . IETF.parseQuery) IETF.queryIETF,
+              mkDispatcher "BoardGameGeek" (pure . BGG.parseQuery) BGG.queryBoardGameGeek,
               mkDispatcher "BibTeX/RIS" Pd.importRef (pure . Just)
             ]
 
@@ -138,6 +140,7 @@ prepareNewMedia nm = $(withLogContext) "Prepare new media" $ do
     medTxt Chapter = "Chapitre"
     medTxt Page = "Page"
     medTxt Game = "Game"
+    medTxt BoardGame = "Boardgame"
     medTxt Movie = "Movie"
     medTxt Episode = "Épisode"
     medTxt Video = "Video"

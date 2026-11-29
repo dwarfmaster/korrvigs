@@ -12,7 +12,6 @@ import Conduit (throwM)
 import Control.Lens
 import Data.Aeson.Lens
 import Data.Foldable
-import qualified Data.Map as M
 import Data.Maybe
 import Data.Monoid
 import Data.Text (Text)
@@ -112,13 +111,14 @@ prepareNewMedia nm = $(withLogContext) "Prepare new media" $ do
     Nothing -> pure mempty
     Just _ -> Dl.downloadInformation $ nm ^. nmInput
   md <- dispatchMedia nm
-  let ne =
-        md (appEndo fromUrl $ nm ^. nmEntry)
-          & neMtdt %~ M.insert (mtdtName TaskMtdt) "todo"
+  let ne = md (appEndo fromUrl $ nm ^. nmEntry)
   let tp = fromMaybe Blogpost $ ne ^? neMtdt . at (mtdtName MediaMtdt) . _Just . _JSON
   let title = fromMaybe (medTxt tp <> " " <> nm ^. nmInput) $ ne ^. neTitle
-  pure $ Note.NewNote ne title (isNothing $ ne ^. neTitle) True True
+  pure $ Note.NewNote (setTask tp ne) title (isNothing $ ne ^. neTitle) True True
   where
+    setTask :: MediaType -> NewEntry -> NewEntry
+    setTask tp | inhibitTask tp = id
+    setTask _ = neMtdt . at (mtdtName TaskMtdt) ?~ "todo"
     medTxt :: MediaType -> Text
     medTxt Article = "Article"
     medTxt Book = "Livre"
@@ -156,3 +156,10 @@ prepareNewMedia nm = $(withLogContext) "Prepare new media" $ do
 
 new :: (MonadKorrvigs m) => NewMedia -> m Id
 new nmed = $(withLogContext) "New entry from media" $ prepareNewMedia nmed >>= Note.new
+
+inhibitTask :: MediaType -> Bool
+inhibitTask Software = True
+inhibitTask BoardGame = True
+inhibitTask Blog = True
+inhibitTask Channel = True
+inhibitTask _ = False

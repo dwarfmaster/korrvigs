@@ -43,6 +43,8 @@ new ns = $withLogContext "Create new syndicate" $ case ns ^. nsUrl of
       where_ $
         matchNullable (sqlBool False) (.== sqlStrictText url) $
           entry ^. sqlSynUrl
+      let filters = sqlArray sqlStrictText $ snd <$> ns ^. nsFilters
+      where_ $ entry ^. sqlSynFilters .== filters
       nameFor $ entry ^. sqlSynId
     case si of
       Nothing -> create ns

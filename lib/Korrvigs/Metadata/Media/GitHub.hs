@@ -5,8 +5,10 @@ import Control.Monad
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Foldable
+import Data.List (singleton)
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as Enc
 import Korrvigs.Entry.New
 import Korrvigs.Log
 import Korrvigs.Metadata
@@ -67,9 +69,11 @@ queryGitHub :: (MonadKorrvigs m) => GitHubId -> m (Maybe (NewEntry -> NewEntry))
 queryGitHub i = do
   let url = "https://api.github.com/repos/" <> i ^. ghiOwner <> "/" <> i ^. ghiRepo
   initReq <- parseRequest $ T.unpack url
+  cred <- getCredential "github"
+  let hcred = maybe [] (singleton . ("Authorization",) . ("Bearer " <>) . Enc.encodeUtf8) cred
   let req =
         initReq
-          { requestHeaders = [("Accept", "application/vnd.github+json"), ("X-GitHub-Api-Version", "2022-11-28"), ("User-Agent", "dwarfmaster")]
+          { requestHeaders = [("Accept", "application/vnd.github+json"), ("X-GitHub-Api-Version", "2022-11-28"), ("User-Agent", "dwarfmaster")] ++ hcred
           }
   content <- reqHttpM req
   case eitherDecode <$> content of

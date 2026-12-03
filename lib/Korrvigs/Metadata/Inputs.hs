@@ -1,14 +1,20 @@
 module Korrvigs.Metadata.Inputs where
 
 import Control.Lens hiding ((.=))
+import Control.Monad.Trans.Maybe
 import Data.Aeson
+import Data.Aeson.Lens
 import Data.List (singleton)
 import Data.Map (Map)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as Enc
 import Korrvigs.Metadata
 import Korrvigs.Metadata.TH
+import Korrvigs.Monad
+import Korrvigs.Utils
+import Network.HTTP.Client
 import Network.URI
 import TextBuilder (TextBuilder)
 import qualified TextBuilder as Bld
@@ -106,3 +112,69 @@ instance FromJSON Input where
         }
 
 mkMtdt "InputMtdt" "inputs" [t|Map Text Input|]
+
+-- Transform input url to plain url
+
+ghRequest :: (MonadKorrvigs m) => Text -> MaybeT m Value
+ghRequest endpoint = do
+  let url = "https://api.github.com/" <> endpoint
+  req' <- parseRequest $ T.unpack url
+  cred <- hoistLift $ getCredential "github"
+  let req = req' {requestHeaders = hds cred ++ requestHeaders req'}
+  res <- hoistLift $ reqHttpM req
+  hoistMaybe $ decode res
+  where
+    hds cred =
+      [ ("Accept", "application/vnd.github+json"),
+        ("X-GitHub-Api-Version", "2026-03-10"),
+        ("User-Agent", "dwarfmaster"),
+        ("Authorization", "Bearer " <> Enc.encodeUtf8 cred)
+      ]
+
+ghDefaultBranch :: (MonadKorrvigs m) => Text -> Text -> MaybeT m Text
+ghDefaultBranch owner repo = do
+  repoJson <- ghRequest $ "repos/" <> owner <> "/" <> repo
+  hoistMaybe $ repoJson ^? key "default_branch" . _String
+
+ghBranchCommitUrl :: (MonadKorrvigs m) => Text -> Text -> Text -> MaybeT m Text
+ghBranchCommitUrl owner repo branch = do
+  branchJson <- ghRequest $ "repos/" <> owner <> "/" <> repo <> "/branches/" <> branch
+  commit <- hoistMaybe $ branchJson ^? key "commit" . key "sha" . _String
+  pure $ "https://github.com/" <> owner <> "/" <> repo <> "/archive/" <> commit <> ".tar.gz"
+
+glRequest :: (MonadKorrvigs m) => Text -> MaybeT m Value
+glRequest endpoint = do
+  let url = "https://gitlab.com/api/v4/" <> endpoint
+  req' <- parseRequest $ T.unpack url
+  cred <- hoistLift $ getCredential "gitlab"
+  let req = req' {requestHeaders = hds cred ++ requestHeaders req'}
+  res <- hoistLift $ reqHttpM req
+  hoistMaybe $ decode res
+  where
+    hds cred =
+      [ ("Accept", "application/json"),
+        ("User-Agent", "Korrvigs v0.1"),
+        ("PRIVATE-TOKEN", Enc.encodeUtf8 cred)
+      ]
+
+glDefaultBranch :: (MonadKorrvigs m) => Text -> Text -> MaybeT m Text
+glDefaultBranch owner repo = do
+  repoJson <- glRequest $ "projects/" <> owner <> "%2F" <> repo
+  hoistMaybe $ repoJson ^? key "default_branch" . _String
+
+glBranchCommitUrl :: (MonadKorrvigs m) => Text -> Text -> Text -> MaybeT m Text
+glBranchCommitUrl owner repo branch = do
+  branchJson <- glRequest $ "projects/" <> owner <> "%2F" <> repo <> "/repository/branches/" <> branch
+  commit <- hoistMaybe $ branchJson ^? key "commit" . key "id" . _String
+  pure $ "https://gitlab.com/" <> owner <> "/" <> repo <> "/-/archive/" <> commit <> "/" <> repo <> "-" <> commit <> ".tar.gz"
+
+inputToPlainUrl :: (MonadKorrvigs m) => InputUrl -> MaybeT m Text
+inputToPlainUrl (PlainLink uri) = pure $ T.pack $ show uri
+inputToPlainUrl (GithubRepo owner repo) =
+  ghBranchCommitUrl owner repo =<< ghDefaultBranch owner repo
+inputToPlainUrl (GithubBranch owner repo branch) =
+  ghBranchCommitUrl owner repo branch
+inputToPlainUrl (GitlabRepo owner repo) =
+  glBranchCommitUrl owner repo =<< glDefaultBranch owner repo
+inputToPlainUrl (GitlabBranch owner repo branch) =
+  glBranchCommitUrl owner repo branch

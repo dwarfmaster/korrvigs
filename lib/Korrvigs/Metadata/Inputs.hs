@@ -1,6 +1,8 @@
 module Korrvigs.Metadata.Inputs where
 
 import Control.Lens hiding ((.=))
+import Control.Monad
+import Control.Monad.IO.Class
 import Control.Monad.Trans.Maybe
 import Data.Aeson
 import Data.Aeson.Lens
@@ -10,12 +12,18 @@ import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as Enc
+import qualified Data.Text.Lazy as LT
+import qualified Data.Text.Lazy.Encoding as LEnc
 import Korrvigs.Metadata
 import Korrvigs.Metadata.TH
 import Korrvigs.Monad
 import Korrvigs.Utils
+import Korrvigs.Utils.Process
 import Network.HTTP.Client
 import Network.URI
+import System.Directory
+import System.Exit
+import System.Process
 import TextBuilder (TextBuilder)
 import qualified TextBuilder as Bld
 
@@ -178,3 +186,45 @@ inputToPlainUrl (GitlabRepo owner repo) =
   glBranchCommitUrl owner repo =<< glDefaultBranch owner repo
 inputToPlainUrl (GitlabBranch owner repo branch) =
   glBranchCommitUrl owner repo branch
+
+updatePlainUrl :: (MonadKorrvigs m) => Input -> m Input
+updatePlainUrl input = fromMaybeT input $ do
+  url <- hoistMaybe $ input ^. inputUrl
+  plainUrl <- inputToPlainUrl url
+  pure $ input & inputPlainUrl ?~ plainUrl
+
+-- Download a plain url to a nix store path
+
+storeInputImpl :: (MonadKorrvigs m) => Text -> Bool -> MaybeT m Text
+storeInputImpl plainUrl unpack = do
+  (exitCode, out) <- liftIO $ runStdout nixPrefetch
+  guard $ exitCode == ExitSuccess
+  let lns = T.lines $ LT.toStrict $ LEnc.decodeUtf8 out
+  hoistMaybe $ lns ^? _last
+  where
+    nixPrefetch =
+      proc "nix-prefetch-url" $
+        mconcat
+          [ ["--print-path"],
+            if unpack then ["--unpack"] else [],
+            [T.unpack plainUrl]
+          ]
+
+storeInput :: (MonadKorrvigs m) => Input -> MaybeT m Input
+storeInput input = do
+  plainUrl <- case input ^. inputPlainUrl of
+    Just url -> pure url
+    Nothing -> hoistMaybe (input ^. inputUrl) >>= inputToPlainUrl
+  store <- storeInputImpl plainUrl $ input ^. inputUnpack
+  guard $ maybe True (== store) (input ^. inputNixPath)
+  pure $ input & inputPlainUrl ?~ plainUrl & inputNixPath ?~ store
+
+downloadInput :: (MonadKorrvigs m) => Input -> m Input
+downloadInput input = fromMaybeT input $ storeInput input
+
+lazyDownloadInput :: (MonadKorrvigs m) => Input -> m Input
+lazyDownloadInput input = case input ^. inputNixPath of
+  Nothing -> downloadInput input
+  Just storePath -> do
+    ex <- liftIO $ doesPathExist $ T.unpack storePath
+    if ex then pure input else downloadInput input

@@ -191,7 +191,9 @@ updatePlainUrl :: (MonadKorrvigs m) => Input -> m Input
 updatePlainUrl input = fromMaybeT input $ do
   url <- hoistMaybe $ input ^. inputUrl
   plainUrl <- inputToPlainUrl url
-  pure $ input & inputPlainUrl ?~ plainUrl
+  let oldUrl = input ^. inputPlainUrl
+  let updStore = if oldUrl == Just plainUrl then id else inputNixPath .~ Nothing
+  pure $ input & inputPlainUrl ?~ plainUrl & updStore
 
 -- Download a plain url to a nix store path
 

@@ -37,6 +37,7 @@ import Korrvigs.Web.Actions.Date
 import Korrvigs.Web.Actions.Defs
 import Korrvigs.Web.Actions.EventSync
 import Korrvigs.Web.Actions.Export
+import Korrvigs.Web.Actions.Inputs
 import Korrvigs.Web.Actions.Metadata
 import Korrvigs.Web.Actions.New
 import Korrvigs.Web.Actions.Parent
@@ -86,6 +87,7 @@ data ActionLabel
   | LabUpdateTitle
   | LabRmTitle
   | LabCompute
+  | LabDownloadInput
   | LabSynUpdate
   deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -123,6 +125,7 @@ actIcon LabBibtex = mkIcon "bib" Base0E
 actIcon LabUpdateTitle = mkIcon "title" Base0E
 actIcon LabRmTitle = mkIcon "title" Base08
 actIcon LabCompute = mkIcon "action" Base0E
+actIcon LabDownloadInput = mkIcon "downloads" Base0E
 actIcon LabSynUpdate = mkIcon "update" Base0E
 
 actName :: ActionLabel -> Text
@@ -156,6 +159,7 @@ actName LabBibtex = "exportbib"
 actName LabUpdateTitle = "updatetitle"
 actName LabRmTitle = "rmtitle"
 actName LabCompute = "compute"
+actName LabDownloadInput = "downloadinputs"
 actName LabSynUpdate = "synupdate"
 
 actWidget :: Text -> ActionLabel -> Widget
@@ -241,6 +245,7 @@ actForm l@LabBibtex = genForm bibtexForm bibtexTitle $ actUrl l
 actForm l@LabUpdateTitle = genForm titleForm titleTitle $ actUrl l
 actForm l@LabRmTitle = genForm rmTitleForm rmTitleTitle $ actUrl l
 actForm l@LabCompute = genFormM computeForm computeTitle $ actUrl l
+actForm l@LabDownloadInput = genFormM inputForm inputTitle $ actUrl l
 actForm l@LabSynUpdate = genFormM (pure . synUpdateForm) synUpdateTitle $ actUrl l
 
 runPost :: AForm Handler a -> (a -> ActionTarget -> Handler ActionReaction) -> ActionTarget -> Handler ActionReaction
@@ -308,6 +313,7 @@ actPost LabBibtex = runPost bibtexForm runBibtex
 actPost LabUpdateTitle = runPost titleForm runTitle
 actPost LabRmTitle = runPost rmTitleForm runRmTitle
 actPost LabCompute = runPostM computeForm runCompute
+actPost LabDownloadInput = runPostM inputForm runInput
 actPost LabSynUpdate = runPostM (pure . synUpdateForm) runSynUpdate
 
 evaluateCond :: ActionTarget -> ActionCond -> Handler Bool
@@ -368,6 +374,7 @@ actCond LabBibtex = runActCond bibtexTarget
 actCond LabUpdateTitle = runActCond titleTarget
 actCond LabRmTitle = runActCond rmTitleTarget
 actCond LabCompute = runActCond computeTarget
+actCond LabDownloadInput = runActCond inputTarget
 actCond LabSynUpdate = runActCond synUpdateTarget
 
 postHandler :: ActionLabel -> ActionTarget -> Handler Value

@@ -12,7 +12,6 @@ import Data.Profunctor.Product.Default
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
-import Data.Typeable (Typeable)
 import Database.PostgreSQL.Simple (Connection, withTransaction)
 import qualified Database.PostgreSQL.Simple as Simple
 import Korrvigs.Entry
@@ -29,7 +28,7 @@ data KorrvigsError
   | KSubOfUnknown Id Id
   | KIdNotFound Id
   | KMiscError Text
-  deriving (Typeable, Show)
+  deriving (Show)
 
 instance Exception KorrvigsError
 

@@ -92,7 +92,7 @@ buildReference :: Id -> E.BibData -> Reference Html
 buildReference i bib =
   Reference
     { referenceId = ItemId (unId i),
-      referenceType = (bib ^. E.bibKind),
+      referenceType = bib ^. E.bibKind,
       referenceDisambiguation = Nothing,
       referenceVariables =
         M.fromList $
@@ -178,6 +178,9 @@ prepareCitations csl doc = do
       Citation
         { citationId = Just (unId i),
           citationNoteNumber = Nothing,
+          citationResetPosition = False,
+          citationPrefix = Nothing,
+          citationSuffix = Nothing,
           citationItems =
             [ CitationItem
                 { citationItemId = ItemId (unId i),

@@ -36,7 +36,10 @@
     shell = devenv.lib.mkShell {
       inherit inputs pkgs;
       modules = [
-        {
+        ({config, ...}: let
+          ghc = config.languages.haskell.package;
+          ghcVersion = lib.concatStrings (lib.take 2 (lib.splitString "." ghc.version));
+        in {
           languages.nix.enable = true;
           languages.haskell.enable = true;
           languages.haskell.package = pkgs.haskellPackages.ghcWithPackages (hpkgs: [
@@ -74,6 +77,7 @@
             hpkgs.sqlite-simple
             hpkgs.xml-lens
           ]);
+          languages.haskell.lsp.package = pkgs.haskell-language-server.override {supportedGhcVersions = [ghcVersion];};
 
           git-hooks.hooks = {
             alejandra.enable = true;
@@ -93,7 +97,7 @@
             ++ deps;
 
           env.KORRVIGS_WEB_STATIC = "${static}";
-        }
+        })
       ];
     };
 

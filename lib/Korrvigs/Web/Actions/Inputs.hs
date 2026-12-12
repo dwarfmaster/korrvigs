@@ -75,7 +75,7 @@ runInput (on, act) (TargetEntry entry) = do
   upds <- forM targetInputs $ \inputName -> case M.lookup inputName inputs of
     Nothing -> pure (id, "No input named " <> inputName)
     Just input -> do
-      ninput <- runOnInput input act
+      ninput <- runOnInput (mkInputName (entry ^. entryName) inputName) input act
       pure (M.insert inputName ninput, actVerb act <> " " <> inputName)
   let ninputs = appEndo (mconcat $ Endo . fst <$> upds) inputs
   updateMetadata entry (M.singleton (mtdtSqlName InputMtdt) (toJSON ninputs)) []
@@ -95,8 +95,8 @@ runInput (on, act) (TargetEntry entry) = do
     actVerb StoreForce = "Redownloaded"
 runInput _ _ = pure def
 
-runOnInput :: Input -> InputAction -> Handler Input
-runOnInput input UpdateOnly = updatePlainUrl input
-runOnInput input UpdateAndStore = lazyDownloadInput =<< updatePlainUrl input
-runOnInput input StoreLazy = lazyDownloadInput input
-runOnInput input StoreForce = downloadInput input
+runOnInput :: Text -> Input -> InputAction -> Handler Input
+runOnInput _ input UpdateOnly = updatePlainUrl input
+runOnInput nm input UpdateAndStore = lazyDownloadInput nm =<< updatePlainUrl input
+runOnInput nm input StoreLazy = lazyDownloadInput nm input
+runOnInput nm input StoreForce = downloadInput nm input

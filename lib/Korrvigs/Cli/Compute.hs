@@ -19,7 +19,6 @@ import Korrvigs.Metadata.Inputs
 import Korrvigs.Monad
 import Korrvigs.Monad.Computation
 import Korrvigs.Monad.Metadata
-import Korrvigs.Monad.Nix
 import Korrvigs.Utils.Crypto
 import Opaleye hiding (null)
 import Options.Applicative
@@ -139,7 +138,6 @@ run (GetInput i input update force) =
           ipt <- if force then downloadInput nm ipt' else lazyDownloadInput nm ipt'
           let ninputs = M.insert input ipt inputs
           updateMetadata entry (M.singleton (mtdtSqlName InputMtdt) (toJSON ninputs)) []
-          updateNixRoots
           liftIO $ case ipt ^. inputNixPath of
             Nothing -> putStrLn "Failed to download input"
             Just nixPath -> putStrLn nixPath

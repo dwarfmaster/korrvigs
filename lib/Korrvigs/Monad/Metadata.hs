@@ -32,8 +32,10 @@ import qualified Korrvigs.Event.Sync as Event
 import qualified Korrvigs.File.Sync as File
 import qualified Korrvigs.Kind as Kd
 import Korrvigs.Metadata
+import Korrvigs.Metadata.Inputs
 import Korrvigs.Monad.Class
 import qualified Korrvigs.Monad.Metadata.Hooks as Hooks
+import Korrvigs.Monad.Nix
 import Korrvigs.Monad.SQL (idMetadata, indexedMetadata, load)
 import Korrvigs.Monad.Sync (syncOne)
 import Korrvigs.Note.SQL
@@ -42,7 +44,9 @@ import qualified Korrvigs.Syndicate.Sync as Syn
 import Opaleye hiding (not, null)
 import qualified Opaleye as O
 
-data MetadataHook = HookAggregate
+data MetadataHook
+  = HookAggregate
+  | HookNixRoots
   deriving (Eq, Show, Ord, Enum, Bounded)
 
 updateMetadataFromHook :: (MonadKorrvigs m) => Entry -> Map Text Value -> [Text] -> m ()
@@ -53,6 +57,7 @@ updateAggregate = Hooks.updateAggregate updateMetadataFromHook
 
 runHook :: (MonadKorrvigs m) => Entry -> MetadataHook -> m ()
 runHook entry HookAggregate = Hooks.updateAggregateFor updateMetadataFromHook entry
+runHook _ HookNixRoots = updateNixRoots
 
 mtdtHooks :: Map (CI Text) (S.Set MetadataHook)
 mtdtHooks =
@@ -60,7 +65,8 @@ mtdtHooks =
     [ (mtdtName SyndicateMtdt, S.singleton HookAggregate),
       (mtdtName AggregateMethod, S.singleton HookAggregate),
       (mtdtName LastRead, S.singleton HookAggregate),
-      (mtdtName FirstUnread, S.singleton HookAggregate)
+      (mtdtName FirstUnread, S.singleton HookAggregate),
+      (mtdtName InputMtdt, S.singleton HookNixRoots)
     ]
 
 runHooks :: (MonadKorrvigs m) => Entry -> S.Set (CI Text) -> m ()

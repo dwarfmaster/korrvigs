@@ -24,6 +24,7 @@ mtdtHookForm = areq field "Metadata hook" Nothing
     mkOpt (i, hook) = Option (displayHook hook) hook $ T.pack $ show i
     displayHook :: MetadataHook -> Text
     displayHook HookAggregate = "Aggregate"
+    displayHook HookNixRoots = "Nix roots"
 
 mtdtHookTitle :: ActionTarget -> Text
 mtdtHookTitle = const "Run hook"

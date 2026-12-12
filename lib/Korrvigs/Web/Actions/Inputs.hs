@@ -18,6 +18,7 @@ import Korrvigs.Entry
 import Korrvigs.Metadata
 import Korrvigs.Metadata.Inputs
 import Korrvigs.Monad.Metadata
+import Korrvigs.Monad.Nix
 import Korrvigs.Query
 import Korrvigs.Web.Actions.Defs
 import Korrvigs.Web.Backend
@@ -79,6 +80,7 @@ runInput (on, act) (TargetEntry entry) = do
       pure (M.insert inputName ninput, actVerb act <> " " <> inputName)
   let ninputs = appEndo (mconcat $ Endo . fst <$> upds) inputs
   updateMetadata entry (M.singleton (mtdtSqlName InputMtdt) (toJSON ninputs)) []
+  updateNixRoots
   pure $
     def
       & reactMsg

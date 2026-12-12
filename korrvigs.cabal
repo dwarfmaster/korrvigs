@@ -170,6 +170,7 @@ library korrvigs-lib
     Korrvigs.Monad.Metadata
     Korrvigs.Monad.Metadata.Autorun
     Korrvigs.Monad.Metadata.Hooks
+    Korrvigs.Monad.Nix
     Korrvigs.Monad.Remove
     Korrvigs.Monad.SQL
     Korrvigs.Monad.Sync

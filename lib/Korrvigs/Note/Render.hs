@@ -326,7 +326,7 @@ renderInline (DateLink Nothing day) = do
   writeText "["
   writeText date
   writeText "](date:"
-  writeText $ date
+  writeText date
   writeText ")"
 renderInline (MailtoLink Nothing mail) = do
   writeText "<mailto:" >> writeText mail >> writeText ">"

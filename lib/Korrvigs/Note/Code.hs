@@ -66,6 +66,7 @@ renderAttrData attrData =
     renderVal prefix (ArgResult i cmp) = (prefix <> ":comp", unId i <> "#" <> cmp)
     renderVal prefix (ArgResultSame cmp) = (prefix <> ":comp", cmp)
     renderVal prefix (ArgEntry i) = (prefix <> ":entry", unId i)
+    renderVal prefix (ArgEntryInput i input) = (prefix <> ":input", unId i <> ">" <> input)
     renderArg :: (Int, RunArg) -> (Text, Text)
     renderArg (i, arg) = renderVal ("arg:" <> T.pack (show i)) arg
     renderEnv :: (Text, RunArg) -> (Text, Text)
@@ -93,11 +94,13 @@ parseAttrMtdt' key val = case parse (parser <* eof) "<codearg>" key of
             if T.any (== '#') val
               then
                 uncurry ArgResult $
-                  MkId *** (maybe "" snd . T.uncons) $
+                  MkId *** unconsText $
                     T.break (== '#') val
               else ArgResultSame val
         "entry" -> pure $ ArgEntry $ MkId val
+        "input" -> pure $ uncurry ArgEntryInput $ (MkId *** unconsText) $ T.break (== '>') val
         _ -> fail $ kd <> " is not a recognised RunArg type"
+    unconsText = maybe "" snd . T.uncons
     parser :: (Stream s Identity Char) => Parsec s () AttrData
     parser =
       typeP <|> argP <|> envP <|> stdinP <|> profP <|> optP <|> flagP <|> versionP
@@ -152,6 +155,7 @@ codeRefs attr = argToRef =<< attrDat ^.. (attrArg . each <> attrEnv . each <> at
     argToRef (ArgResult i _) = [i]
     argToRef (ArgResultSame _) = []
     argToRef (ArgEntry i) = [i]
+    argToRef (ArgEntryInput i _) = [i]
 
 languageToType :: Executable -> Maybe RunnableType
 languageToType PlainJson = Just ArbitraryJson
@@ -199,6 +203,8 @@ updateRefInAttrData old new attrData =
     updateRefInVal (ArgResultSame cmp) = Just $ ArgResultSame cmp
     updateRefInVal (ArgEntry i) | i == old = ArgEntry <$> new
     updateRefInVal (ArgEntry i) = Just $ ArgEntry i
+    updateRefInVal (ArgEntryInput i input) | i == old = flip ArgEntryInput input <$> new
+    updateRefInVal (ArgEntryInput i input) = Just $ ArgEntryInput i input
 
 updateRefInAttr :: Id -> Maybe Id -> Attr -> Attr
 updateRefInAttr old new = attrMtdt %~ mconcat . map updateRefInMtdt . M.toList

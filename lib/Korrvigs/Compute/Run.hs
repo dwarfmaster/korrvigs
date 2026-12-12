@@ -9,11 +9,14 @@ import Data.Aeson
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Lazy as LBS
 import Data.Conduit.Text
+import qualified Data.Map as M
+import Data.Maybe
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Lazy as LT
+import qualified Data.Text.Lazy.Encoding as LEnc
 import Data.Time.Clock
 import qualified Korrvigs.AddressBook.Sync as Abook
 import qualified Korrvigs.Calendar.Sync as Cal
@@ -21,6 +24,8 @@ import Korrvigs.Compute.Runnable
 import Korrvigs.Compute.SQL
 import Korrvigs.Compute.Type
 import Korrvigs.Entry
+import Korrvigs.Metadata
+import Korrvigs.Metadata.Inputs
 import Korrvigs.Monad
 import Korrvigs.Monad.Computation
 import Korrvigs.Utils.Process
@@ -57,6 +62,19 @@ getCompHash i cmp =
   where
     compName = T.unpack (unId i) <> "#" <> T.unpack cmp
 
+getInputHash ::
+  (MonadKorrvigs m, MonadTrans t, MonadFail (t m)) =>
+  Id ->
+  Text ->
+  t m Hash
+getInputHash i input = do
+  inputs <- lift $ fromMaybe M.empty <$> rSelectMtdt InputMtdt i
+  case M.lookup input inputs >>= (^? inputNixPath . _Just) of
+    Nothing -> fail $ "Input " <> inputName <> " does not exists or is not stored"
+    Just nixPath -> pure $ Hsh.hashlazy $ LEnc.encodeUtf8 $ LT.fromStrict nixPath
+  where
+    inputName = T.unpack (unId i) <> ">" <> T.unpack input
+
 getEntryHash ::
   (MonadKorrvigs m, MonadTrans t, MonadFail (t m)) =>
   Id ->
@@ -78,7 +96,7 @@ getEntryHash i = do
     git rt args = (proc "git" args) {cwd = Just rt}
 
 hashComputation' :: (MonadKorrvigs m, MonadTrans t, MonadFail (t m)) => Computation -> t m Hash
-hashComputation' cmp = hashRunnable getEntryHash getCompHash (cmp ^. cmpEntry) (cmp ^. cmpRun)
+hashComputation' cmp = hashRunnable getEntryHash getCompHash getInputHash (cmp ^. cmpEntry) (cmp ^. cmpRun)
 
 hashComputation :: (MonadKorrvigs m) => Computation -> m (Maybe Hash)
 hashComputation = runMaybeT . hashComputation'
@@ -106,7 +124,7 @@ resolveArg _ runRec tmpdir (ArgResult i cmp) =
       let tp = case result of
             ResultError _ -> RunError
             _ -> comp ^. cmpRun . runType
-      let filename = T.unpack $ unId i <> "_" <> cmp <> runTypeExt tp
+      let filename = T.unpack $ unId i <> "_" <> cmp <> "." <> runTypeExt tp
       let path = tmpdir </> filename
       liftIO $ LBS.writeFile path $ encodeToLBS result
       pure $ T.pack path
@@ -117,6 +135,17 @@ resolveArg _ _ _ (ArgEntry i) =
     load i >>= \case
       Nothing -> pure "/dev/null"
       Just entry -> T.pack <$> entryFile entry
+resolveArg _ _ _ (ArgEntryInput i input) =
+  lift $
+    load i >>= \case
+      Nothing -> pure "/dev/null"
+      Just entry -> do
+        inputs <- fromMaybe M.empty <$> rSelectMtdt InputMtdt entry
+        case M.lookup input inputs of
+          Nothing -> pure "/dev/null"
+          Just ipt' -> do
+            ipt <- lazyDownloadInput (mkInputName i input) ipt'
+            pure $ fromMaybe "/dev/null" $ ipt ^. inputNixPath
 
 runVeryLazy :: (MonadKorrvigs m) => Computation -> m RunnableResult
 runVeryLazy = runVeryLazy' S.empty

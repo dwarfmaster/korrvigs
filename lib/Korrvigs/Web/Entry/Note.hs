@@ -40,6 +40,8 @@ import qualified Data.Vector as V
 import Korrvigs.Compute
 import Korrvigs.Entry
 import Korrvigs.File.SQL
+import Korrvigs.Metadata
+import Korrvigs.Metadata.Media
 import Korrvigs.Metadata.Task
 import Korrvigs.Monad
 import Korrvigs.Monad.Collections
@@ -827,9 +829,11 @@ compileInline (Link attr inls tgt vw) = do
         nm <- nameFor $ file ^. sqlFileId
         where_ $ nm .== sqlId tgt
         pure ()
-      case isFile of
-        Nothing -> pure (inlsH, inlsW)
-        Just () -> do
+      hasUrl <- lift $ rSelectMtdt Url tgt
+      case (isFile, hasUrl) of
+        (Nothing, Nothing) -> pure (inlsH, inlsW)
+        (_, Just url) -> plainLink (Just inls) url
+        (Just (), _) -> do
           route <- lift $ mkPublic $ EntryDownloadR $ WId tgt
           let pubLink = textValue $ render route []
           pure (applyAttr (Attr.href pubLink) html, inlsW)

@@ -84,18 +84,19 @@ taskEvents ::
   Text ->
   (NoteTaskRowGenSQL -> FieldNullable SqlTimestamptz) ->
   (Field SqlTimestamptz -> Field SqlTimestamptz -> Field SqlTimestamptz -> Select ()) ->
+  (Field SqlTimestamptz -> Field SqlTimestamptz -> Field SqlTimestamptz -> Field SqlBool) ->
   Day ->
   Day ->
   Handler [(TimeEventKind, Day, Widget)]
-taskEvents teKind connector focusedTime selTime startDay endDay = do
+taskEvents teKind connector focusedTime selTime selScheduled startDay endDay = do
   tz <- liftIO getCurrentTimeZone
   let startTime = ZonedTime (LocalTime startDay (TimeOfDay 0 0 0)) tz
   let endTime = ZonedTime (LocalTime (addDays 1 endDay) (TimeOfDay 0 0 0)) tz
   evs <- rSelect $ do
     tsk <- selectTaskRows
     deadline <- fromNullableSelect $ pure $ focusedTime tsk
+    where_ $ matchNullable (sqlBool True) (\sch -> selScheduled sch (sqlZonedTime startTime) (sqlZonedTime endTime)) $ tsk ^. noteTaskScheduled
     selTime deadline (sqlZonedTime startTime) (sqlZonedTime endTime)
-    where_ $ deadline .<= sqlZonedTime endTime
     where_ $ tsk ^. noteTaskStatus ./= sqlStrictText (renderTaskStatus TaskDone)
     where_ $ tsk ^. noteTaskStatus ./= sqlStrictText (renderTaskStatus TaskDont)
     entry <- selectTable entriesTable
@@ -128,12 +129,14 @@ taskEvents teKind connector focusedTime selTime startDay endDay = do
           (render (EntryR $ WId i) [], EntryMtdtR $ WId i)
 
 deadlineEvents :: Day -> Day -> Handler [(TimeEventKind, Day, Widget)]
-deadlineEvents = taskEvents DeadlineTask "before" (view noteTaskDeadline) selTime
+deadlineEvents = taskEvents DeadlineTask "before" (view noteTaskDeadline) selTime selScheduled
   where
     selTime deadline _ endTime = where_ $ deadline .<= endTime
+    selScheduled scheduled startTime _ =
+      scheduled .<= addInterval startTime (sqlInterval $ CalendarDiffTime 0 (2 * nominalDay))
 
 scheduledEvents :: Day -> Day -> Handler [(TimeEventKind, Day, Widget)]
-scheduledEvents = taskEvents ScheduledTask "scheduled for" (view noteTaskScheduled) selTime
+scheduledEvents = taskEvents ScheduledTask "scheduled for" (view noteTaskScheduled) selTime (\_ _ _ -> sqlBool True)
   where
     selTime scheduled startTime _ = do
       where_ $ scheduled .<= addInterval startTime (sqlInterval $ CalendarDiffTime 0 (2 * nominalDay))

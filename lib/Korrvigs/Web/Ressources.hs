@@ -79,6 +79,7 @@ charisFontFamily mkStatic =
 
 defaultCss :: (CssFile -> Route site) -> WidgetFor site ()
 defaultCss mkCss = do
+  addStylesheetRemote "https://cdn.jsdelivr.net/npm/firacode@6.2.0/distr/fira_code.css"
   addStylesheet $ mkCss CssDefault
   addStylesheet $ mkCss CssFont
 

@@ -189,7 +189,7 @@ td
   background-color: var(--base01)
   border-radius: 0.25em
 code
-  font-family: monospace
+  font-family: 'Fira Code', monospace
   font-size: 1rem
   background-color: var(--base00)
   border-radius: 0.15em

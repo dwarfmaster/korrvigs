@@ -27,7 +27,7 @@ import Korrvigs.Kind
 import Korrvigs.Metadata.Task
 import Korrvigs.Monad
 import Korrvigs.Note.AST
-import Korrvigs.Note.Code (toRunnable, updateRefInAttr)
+import Korrvigs.Note.Code (toRunnable, updateRefInAttr, updateRefInTangledCode)
 import Korrvigs.Note.Helpers
 import Korrvigs.Note.Loc (SubLoc (..), renderSubLoc)
 import Korrvigs.Note.Pandoc
@@ -201,7 +201,11 @@ updateRefBlock old new (Para inls) = pure $ Para $ updateRefInline old new =<< i
 updateRefBlock old new (LineBlock inls) =
   pure $ LineBlock $ (>>= updateRefInline old new) <$> inls
 updateRefBlock old new (CodeBlock attr code) =
-  pure $ CodeBlock (updateRefInAttr old new attr) code
+  pure $
+    CodeBlock (updateRefInAttr old new attr) $
+      if "tangle" `elem` (attr ^. attrClasses)
+        then updateRefInTangledCode old new code
+        else code
 updateRefBlock old new (OrderedList cases) =
   pure $ OrderedList $ mapMaybe (updateRefBlock old new) <$> cases
 updateRefBlock old new (BulletList cases) =

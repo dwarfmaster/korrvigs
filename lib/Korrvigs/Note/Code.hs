@@ -10,7 +10,9 @@ import Data.Map (Map)
 import qualified Data.Map as M
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Lazy as LT
 import Korrvigs.Compute.Runnable
+import Korrvigs.Compute.Tangle
 import Korrvigs.Compute.Type
 import Korrvigs.Entry
 import Korrvigs.Note.AST
@@ -149,9 +151,11 @@ parseAttrMtdt' key val = case parse (parser <* eof) "<codearg>" key of
       void $ string "version"
       pure $ mempty & attrSetup . runStpVersion ?~ val
 
-codeRefs :: Attr -> [Id]
-codeRefs attr = argToRef =<< attrDat ^.. (attrArg . each <> attrEnv . each <> attrStdIn . _Just)
+codeRefs :: Attr -> Text -> [Id]
+codeRefs attr code =
+  attrRefs <> (if "tangle" `elem` (attr ^. attrClasses) then tangledRefs else [])
   where
+    attrRefs = argToRef =<< attrDat ^.. (attrArg . each <> attrEnv . each <> attrStdIn . _Just)
     attrDat = foldMap (uncurry parseAttrMtdt) $ M.toList $ attr ^. attrMtdt
     argToRef (ArgPlain _) = []
     argToRef (ArgResult i _) = [i]
@@ -159,6 +163,7 @@ codeRefs attr = argToRef =<< attrDat ^.. (attrArg . each <> attrEnv . each <> at
     argToRef (ArgEntry i) = [i]
     argToRef (ArgEntryInput i _) = [i]
     argToRef (ArgCode i _) = [i]
+    tangledRefs = tangleExtractPositions code ^.. each . rposValue . to argToRef . each
 
 languageToType :: Executable -> Maybe RunnableType
 languageToType PlainJson = Just ArbitraryJson
@@ -190,27 +195,35 @@ toRunnable attr code = do
         _runSetup = attrDat ^. attrSetup & runStpTangle .~ toTangle
       }
 
+updateRefInTangledCode :: Id -> Maybe Id -> Text -> Text
+updateRefInTangledCode old new = LT.toStrict . runIdentity . tangleCode replaceArg
+  where
+    replaceArg :: RunArg -> Identity Text
+    replaceArg arg = case renderTangledRunArg =<< updateRefInRunArg old new arg of
+      Nothing -> pure ""
+      Just txt -> pure txt
+
+updateRefInRunArg :: Id -> Maybe Id -> RunArg -> Maybe RunArg
+updateRefInRunArg _ _ (ArgPlain txt) = Just $ ArgPlain txt
+updateRefInRunArg old new (ArgResult i cmp) | i == old = flip ArgResult cmp <$> new
+updateRefInRunArg _ _ (ArgResult i cmp) = Just $ ArgResult i cmp
+updateRefInRunArg _ _ (ArgResultSame cmp) = Just $ ArgResultSame cmp
+updateRefInRunArg old new (ArgEntry i) | i == old = ArgEntry <$> new
+updateRefInRunArg _ _ (ArgEntry i) = Just $ ArgEntry i
+updateRefInRunArg old new (ArgEntryInput i input) | i == old = flip ArgEntryInput input <$> new
+updateRefInRunArg _ _ (ArgEntryInput i input) = Just $ ArgEntryInput i input
+updateRefInRunArg old new (ArgCode i code) | i == old = flip ArgCode code <$> new
+updateRefInRunArg _ _ (ArgCode i code) = Just $ ArgCode i code
+
 updateRefInAttrData :: Id -> Maybe Id -> AttrData -> AttrData
 updateRefInAttrData old new attrData =
   AttrData
-    { _attrArg = M.mapMaybe updateRefInVal $ attrData ^. attrArg,
-      _attrEnv = M.mapMaybe updateRefInVal $ attrData ^. attrEnv,
-      _attrStdIn = (attrData ^. attrStdIn) >>= updateRefInVal,
+    { _attrArg = M.mapMaybe (updateRefInRunArg old new) $ attrData ^. attrArg,
+      _attrEnv = M.mapMaybe (updateRefInRunArg old new) $ attrData ^. attrEnv,
+      _attrStdIn = (attrData ^. attrStdIn) >>= updateRefInRunArg old new,
       _attrType = attrData ^. attrType,
       _attrSetup = attrData ^. attrSetup
     }
-  where
-    updateRefInVal :: RunArg -> Maybe RunArg
-    updateRefInVal (ArgPlain txt) = Just $ ArgPlain txt
-    updateRefInVal (ArgResult i cmp) | i == old = flip ArgResult cmp <$> new
-    updateRefInVal (ArgResult i cmp) = Just $ ArgResult i cmp
-    updateRefInVal (ArgResultSame cmp) = Just $ ArgResultSame cmp
-    updateRefInVal (ArgEntry i) | i == old = ArgEntry <$> new
-    updateRefInVal (ArgEntry i) = Just $ ArgEntry i
-    updateRefInVal (ArgEntryInput i input) | i == old = flip ArgEntryInput input <$> new
-    updateRefInVal (ArgEntryInput i input) = Just $ ArgEntryInput i input
-    updateRefInVal (ArgCode i code) | i == old = flip ArgCode code <$> new
-    updateRefInVal (ArgCode i code) = Just $ ArgCode i code
 
 updateRefInAttr :: Id -> Maybe Id -> Attr -> Attr
 updateRefInAttr old new = attrMtdt %~ mconcat . map updateRefInMtdt . M.toList

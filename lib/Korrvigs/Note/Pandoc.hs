@@ -256,7 +256,7 @@ parseBlock (CodeBlock attr txt) = do
   let i = nattr ^. A.attrId
   unless (T.null i) $ do
     stack . bszNamedCode %= S.insert i
-    let refs = codeRefs nattr
+    let refs = codeRefs nattr txt
     forM_ refs refTo
   pure . pure $ A.CodeBlock nattr txt
 parseBlock (RawBlock (Format fmt) i)

@@ -1,6 +1,11 @@
 module Korrvigs.Compute.Tangle
   ( tangleExtractPositions,
+    renderTangledRunArg,
     tangleCode,
+    ReplacePos (..),
+    rposValue,
+    rposStart,
+    rposLength,
   )
 where
 
@@ -47,6 +52,13 @@ tangleImportP = do
   where
     idP = MkId . T.pack <$> many1 (alphaNum <|> oneOf ":")
     subIdP = T.pack <$> many1 (alphaNum <|> oneOf "-_:")
+
+renderTangledRunArg :: RunArg -> Maybe Text
+renderTangledRunArg (ArgResult i cmp) = Just $ "/korrvigs/comp/" <> unId i <> "/" <> cmp
+renderTangledRunArg (ArgCode i code) = Just $ "/korrvigs/code/" <> unId i <> "/" <> code
+renderTangledRunArg (ArgEntryInput i input) = Just $ "/korrvigs/input/" <> unId i <> "/" <> input
+renderTangledRunArg (ArgEntry i) = Just $ "/korrvigs/entry/" <> unId i
+renderTangledRunArg _ = Nothing
 
 recogniseTangleImport :: Text -> MatchArray -> Maybe ReplacePos
 recogniseTangleImport cde arr =

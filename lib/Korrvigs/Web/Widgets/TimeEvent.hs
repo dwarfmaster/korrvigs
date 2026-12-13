@@ -135,9 +135,8 @@ deadlineEvents = taskEvents DeadlineTask "before" (view noteTaskDeadline) selTim
 scheduledEvents :: Day -> Day -> Handler [(TimeEventKind, Day, Widget)]
 scheduledEvents = taskEvents ScheduledTask "scheduled for" (view noteTaskScheduled) selTime
   where
-    selTime scheduled startTime endTime = do
-      where_ $ scheduled .>= startTime
-      where_ $ scheduled .<= endTime
+    selTime scheduled startTime _ = do
+      where_ $ scheduled .<= addInterval startTime (sqlInterval $ CalendarDiffTime 0 (2 * nominalDay))
 
 timeWidget :: [(TimeEventKind, Day, Widget)] -> Handler Widget
 timeWidget timeEvents = do
@@ -155,7 +154,10 @@ timeWidget timeEvents = do
     prepEvent :: Day -> (TimeEventKind, Day, Widget) -> Widget
     prepEvent currentDay (kd, day, widget) =
       let dist = diffDays day currentDay
-       in let printedDist = if dist == 0 then "Today" else if dist > 0 then "In " <> T.pack (show dist) <> " days" else T.pack (show $ -dist) <> " days ago"
+       in let printedDist
+                | dist == 0 = "Today"
+                | dist > 0 = "In " <> T.pack (show dist) <> " days"
+                | otherwise = T.pack (show $ -dist) <> " days ago"
            in do
                 kdWidget kd
                 toWidget $ printedDist <> " "

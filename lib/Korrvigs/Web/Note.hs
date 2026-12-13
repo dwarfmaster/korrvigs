@@ -28,7 +28,6 @@ import Data.Conduit.Combinators (fold)
 import Data.Default
 import qualified Data.Map as M
 import Data.Maybe (fromMaybe, isNothing)
-import Data.Monoid
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as Enc
@@ -331,18 +330,11 @@ getNoteCodeR (WId i) (WLoc (LocCode cd)) = do
     Nothing -> notFound
     Just (attr, txt) -> do
       let codeName = if T.null (attr ^. attrId) then renderCodeLoc cd else attr ^. attrId
-      let ext = findExtension $ attr ^. attrClasses
+      let ext = findExtensionFromClasses $ attr ^. attrClasses
       let filename = T.replace ":" "_" $ unId i <> "_" <> codeName <> "." <> ext
       addHeader "Content-Disposition" $ "inline, filename=\"" <> filename <> "\""
       pure txt
-  where
-    findExtension :: [Text] -> Text
-    findExtension classes =
-      fromMaybe "txt" $ getAlt $ mconcat $ Alt . lookupExt <$> classes
 getNoteCodeR _ _ = notFound
-
-lookupExt :: Text -> Maybe Text
-lookupExt l = languagesMap ^? at l . _Just . langExt
 
 getNoteNamedSubR :: WebId -> Text -> Handler Html
 getNoteNamedSubR (WId i) sb = do

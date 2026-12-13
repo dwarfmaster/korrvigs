@@ -7,6 +7,7 @@ module Korrvigs.Note.Languages
     langSkylight,
     languagesMap,
     knownLanguages,
+    findExtensionFromClasses,
   )
 where
 
@@ -14,6 +15,8 @@ import Control.Arrow
 import Control.Lens
 import Data.Map (Map)
 import qualified Data.Map as M
+import Data.Maybe
+import Data.Monoid
 import Data.Text (Text)
 import Korrvigs.Compute.Runnable
 
@@ -29,6 +32,13 @@ makeLenses ''Language
 
 languagesMap :: Map Text Language
 languagesMap = M.fromList $ (view langName &&& id) <$> knownLanguages
+
+findExtensionFromClasses :: [Text] -> Text
+findExtensionFromClasses classes =
+  fromMaybe "txt" $ getAlt $ mconcat $ Alt . lookupExt <$> classes
+  where
+    lookupExt :: Text -> Maybe Text
+    lookupExt lang = languagesMap ^? at lang . _Just . langExt
 
 l :: Text -> Text -> Maybe Executable -> Maybe Text -> Maybe Text -> Language
 l = Language

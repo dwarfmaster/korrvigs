@@ -92,6 +92,7 @@ data RunArg
   | ArgResultSame Text
   | ArgEntry Id
   | ArgEntryInput Id Text
+  | ArgCode Id Text
   deriving (Show, Eq, Ord)
 
 data RunProfile
@@ -404,10 +405,11 @@ hashRunnable ::
   (Id -> m Hash) ->
   (Id -> Text -> m Hash) ->
   (Id -> Text -> m Hash) ->
+  (Id -> Text -> m Hash) ->
   Id ->
   Runnable ->
   m Hash
-hashRunnable hashEntry hashComp hashInput curId rbl = fmap doHash . execWriterT $ do
+hashRunnable hashEntry hashComp hashInput hashCode curId rbl = fmap doHash . execWriterT $ do
   tell $ buildExe $ rbl ^. runExecutable
   tell sep
   tell $ stringUtf8 $ T.unpack $ rbl ^. runCode
@@ -490,6 +492,10 @@ hashRunnable hashEntry hashComp hashInput curId rbl = fmap doHash . execWriterT 
     buildRunArg (ArgEntryInput i input) = do
       hash <- lift $ hashInput i input
       tell $ char8 'i'
+      tell $ stringUtf8 $ T.unpack $ digestToHexa hash
+    buildRunArg (ArgCode i code) = do
+      hash <- lift $ hashCode i code
+      tell $ char8 'C'
       tell $ stringUtf8 $ T.unpack $ digestToHexa hash
 
 runImpl ::

@@ -28,8 +28,13 @@ import Korrvigs.Metadata
 import Korrvigs.Metadata.Inputs
 import Korrvigs.Monad
 import Korrvigs.Monad.Computation
+import Korrvigs.Note
+import Korrvigs.Note.AST (bkNamedCode)
+import Korrvigs.Note.Languages
+import Korrvigs.Utils
 import Korrvigs.Utils.Process
 import Korrvigs.Utils.Time (measureTimeMs)
+import System.Directory
 import System.Exit
 import System.FilePath
 import System.Process
@@ -75,6 +80,24 @@ getInputHash i input = do
   where
     inputName = T.unpack (unId i) <> ">" <> T.unpack input
 
+getCodeHash ::
+  (MonadKorrvigs m, MonadTrans t, MonadFail (t m)) =>
+  Id ->
+  Text ->
+  t m Hash
+getCodeHash i codeId = failMaybeT $ do
+  entry <- hoistLift $ lift $ load i
+  note <- hoistMaybe $ entry ^? _Note
+  doc <- hoistEitherLift $ lift $ readNote $ note ^. notePath
+  cd <- hoistMaybe $ doc ^? docContent . each . bkNamedCode codeId
+  pure $ Hsh.hashlazy $ LEnc.encodeUtf8 $ LT.fromStrict $ cd ^. _2
+  where
+    failMaybeT act =
+      runMaybeT act >>= \case
+        Nothing ->
+          fail $ T.unpack $ "Failed to find code " <> codeId <> " in entry " <> unId i
+        Just r -> pure r
+
 getEntryHash ::
   (MonadKorrvigs m, MonadTrans t, MonadFail (t m)) =>
   Id ->
@@ -96,7 +119,7 @@ getEntryHash i = do
     git rt args = (proc "git" args) {cwd = Just rt}
 
 hashComputation' :: (MonadKorrvigs m, MonadTrans t, MonadFail (t m)) => Computation -> t m Hash
-hashComputation' cmp = hashRunnable getEntryHash getCompHash getInputHash (cmp ^. cmpEntry) (cmp ^. cmpRun)
+hashComputation' cmp = hashRunnable getEntryHash getCompHash getInputHash getCodeHash (cmp ^. cmpEntry) (cmp ^. cmpRun)
 
 hashComputation :: (MonadKorrvigs m) => Computation -> m (Maybe Hash)
 hashComputation = runMaybeT . hashComputation'
@@ -146,6 +169,18 @@ resolveArg _ _ _ (ArgEntryInput i input) =
           Just ipt' -> do
             ipt <- lazyDownloadInput (mkInputName i input) ipt'
             pure $ fromMaybe "/dev/null" $ ipt ^. inputNixPath
+resolveArg _ _ tmpdir (ArgCode i codeId) = fromMaybeT "/dev/null" $ do
+  entry <- hoistLift $ lift $ load i
+  note <- hoistMaybe $ entry ^? _Note
+  doc <- hoistEitherLift $ readNote $ note ^. notePath
+  cd <- hoistMaybe $ doc ^? docContent . each . bkNamedCode codeId
+  let dir = tmpdir </> T.unpack (unId i) </> "code"
+  let ext = findExtensionFromClasses $ cd ^. _1 . attrClasses
+  let filename = codeId <> "." <> ext
+  let path = dir </> T.unpack filename
+  liftIO $ createDirectoryIfMissing True dir
+  liftIO $ LBS.writeFile path $ LEnc.encodeUtf8 $ LT.fromStrict $ cd ^. _2
+  pure $ T.pack path
 
 runVeryLazy :: (MonadKorrvigs m) => Computation -> m RunnableResult
 runVeryLazy = runVeryLazy' S.empty

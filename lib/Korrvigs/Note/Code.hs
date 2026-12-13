@@ -67,6 +67,7 @@ renderAttrData attrData =
     renderVal prefix (ArgResultSame cmp) = (prefix <> ":comp", cmp)
     renderVal prefix (ArgEntry i) = (prefix <> ":entry", unId i)
     renderVal prefix (ArgEntryInput i input) = (prefix <> ":input", unId i <> ">" <> input)
+    renderVal prefix (ArgCode i code) = (prefix <> ":code", unId i <> "#" <> code)
     renderArg :: (Int, RunArg) -> (Text, Text)
     renderArg (i, arg) = renderVal ("arg:" <> T.pack (show i)) arg
     renderEnv :: (Text, RunArg) -> (Text, Text)
@@ -99,6 +100,7 @@ parseAttrMtdt' key val = case parse (parser <* eof) "<codearg>" key of
               else ArgResultSame val
         "entry" -> pure $ ArgEntry $ MkId val
         "input" -> pure $ uncurry ArgEntryInput $ (MkId *** unconsText) $ T.break (== '>') val
+        "code" -> pure $ uncurry ArgCode $ (MkId *** unconsText) $ T.break (== '#') val
         _ -> fail $ kd <> " is not a recognised RunArg type"
     unconsText = maybe "" snd . T.uncons
     parser :: (Stream s Identity Char) => Parsec s () AttrData
@@ -156,6 +158,7 @@ codeRefs attr = argToRef =<< attrDat ^.. (attrArg . each <> attrEnv . each <> at
     argToRef (ArgResultSame _) = []
     argToRef (ArgEntry i) = [i]
     argToRef (ArgEntryInput i _) = [i]
+    argToRef (ArgCode i _) = [i]
 
 languageToType :: Executable -> Maybe RunnableType
 languageToType PlainJson = Just ArbitraryJson
@@ -205,6 +208,8 @@ updateRefInAttrData old new attrData =
     updateRefInVal (ArgEntry i) = Just $ ArgEntry i
     updateRefInVal (ArgEntryInput i input) | i == old = flip ArgEntryInput input <$> new
     updateRefInVal (ArgEntryInput i input) = Just $ ArgEntryInput i input
+    updateRefInVal (ArgCode i code) | i == old = flip ArgCode code <$> new
+    updateRefInVal (ArgCode i code) = Just $ ArgCode i code
 
 updateRefInAttr :: Id -> Maybe Id -> Attr -> Attr
 updateRefInAttr old new = attrMtdt %~ mconcat . map updateRefInMtdt . M.toList

@@ -3,6 +3,7 @@ module Korrvigs.Cli.Compute where
 import Control.Lens hiding (List, argument)
 import Control.Monad
 import Control.Monad.IO.Class
+import Control.Monad.Identity
 import Data.Aeson
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.Map as M
@@ -10,7 +11,9 @@ import Data.Maybe
 import Data.Text (Text)
 import Data.Text.IO (putStr, putStrLn)
 import Korrvigs.Cli.Monad
+import Korrvigs.Compute.Run
 import qualified Korrvigs.Compute.Run as Run
+import Korrvigs.Compute.Runnable
 import Korrvigs.Compute.SQL
 import Korrvigs.Compute.Type (RunnableResult (..), encodeToLBS)
 import Korrvigs.Entry
@@ -22,6 +25,7 @@ import Korrvigs.Monad.Metadata
 import Korrvigs.Utils.Crypto
 import Opaleye hiding (null)
 import Options.Applicative
+import System.Directory
 import Prelude hiding (putStr, putStrLn)
 
 data Cmd
@@ -29,6 +33,7 @@ data Cmd
   | List {_listEntry :: Id}
   | Hash {_hashEntry :: Id, _hashCmp :: Text}
   | GetInput {_inputEntry :: Id, _inputInput :: Text, _inputUpdate :: Bool, _inputForce :: Bool}
+  | Tangle {_tangleEntry :: Id, _tangleCode :: Text, _tangleDir :: FilePath}
 
 makeLenses ''Cmd
 
@@ -89,6 +94,20 @@ parser' =
                 <> header "korr compute get-input -- get inputs"
             )
         )
+      <> command
+        "tangle"
+        ( info
+            ( ( Tangle
+                  <$> argument idr (metavar "ENTRY" <> help "Entry to tangle code from")
+                  <*> argument str (metavar "CODE" <> help "Code to tangle")
+                  <*> argument str (metavar "DIR" <> help "Directory to tangle to")
+              )
+                <**> helper
+            )
+            ( progDesc "Tangle code blocks"
+                <> header "korr compute tangle -- tangle code"
+            )
+        )
   where
     idr = MkId <$> str
 
@@ -141,3 +160,7 @@ run (GetInput i input update force) =
           liftIO $ case ipt ^. inputNixPath of
             Nothing -> putStrLn "Failed to download input"
             Just nixPath -> putStrLn nixPath
+run (Tangle i code dir) = do
+  liftIO $ createDirectoryIfMissing True dir
+  path <- runIdentityT $ resolveArg i runVeryLazy dir $ ArgCode i code
+  liftIO $ putStrLn path

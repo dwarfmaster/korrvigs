@@ -22,6 +22,7 @@ import qualified Korrvigs.AddressBook.Sync as Abook
 import qualified Korrvigs.Calendar.Sync as Cal
 import Korrvigs.Compute.Runnable
 import Korrvigs.Compute.SQL
+import Korrvigs.Compute.Tangle
 import Korrvigs.Compute.Type
 import Korrvigs.Entry
 import Korrvigs.Metadata
@@ -171,7 +172,7 @@ resolveArg _ _ _ (ArgEntryInput i input) =
           Just ipt' -> do
             ipt <- lazyDownloadInput (mkInputName i input) ipt'
             pure $ fromMaybe "/dev/null" $ ipt ^. inputNixPath
-resolveArg _ _ tmpdir (ArgCode i codeId) = fromMaybeT "/dev/null" $ do
+resolveArg _ runRec tmpdir (ArgCode i codeId) = fromMaybeT "/dev/null" $ do
   entry <- hoistLift $ lift $ load i
   note <- hoistMaybe $ entry ^? _Note
   doc <- hoistEitherLift $ readNote $ note ^. notePath
@@ -180,9 +181,27 @@ resolveArg _ _ tmpdir (ArgCode i codeId) = fromMaybeT "/dev/null" $ do
   let ext = findExtensionFromClasses $ cd ^. _1 . attrClasses
   let filename = codeId <> "." <> ext
   let path = dir </> T.unpack filename
-  liftIO $ createDirectoryIfMissing True dir
-  liftIO $ LBS.writeFile path $ LEnc.encodeUtf8 $ LT.fromStrict $ cd ^. _2
+  ex <- liftIO $ doesFileExist path
+  unless ex $ do
+    liftIO $ createDirectoryIfMissing True dir
+    lift $ writeTangleCode (resolveArg i runRec tmpdir) (shouldTangle $ cd ^. _1) path $ cd ^. _2
   pure $ T.pack path
+  where
+    shouldTangle attr = elem "tangle" $ attr ^. attrClasses
+
+writeTangleCode ::
+  (MonadIO m) =>
+  (RunArg -> m Text) ->
+  Bool ->
+  FilePath ->
+  Text ->
+  m ()
+writeTangleCode resolve tangle path cd = do
+  content <-
+    if tangle
+      then tangleCode resolve cd
+      else pure $ LT.fromStrict cd
+  liftIO $ LBS.writeFile path $ LEnc.encodeUtf8 content
 
 runVeryLazy :: (MonadKorrvigs m) => Computation -> m RunnableResult
 runVeryLazy = runVeryLazy' S.empty
@@ -238,6 +257,7 @@ doRun rec seen cmp = do
               runOut
                 (cmp ^. cmpRun)
                 (resolveArg (cmp ^. cmpEntry) $ rec nseen)
+                writeTangleCode
                 (runOutputConduit $ runTypeKind $ cmp ^. cmpRun . runType)
                 (decodeUtf8Lenient .| sinkLazy)
         case exit of

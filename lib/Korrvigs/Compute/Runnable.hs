@@ -17,6 +17,7 @@ module Korrvigs.Compute.Runnable
     runStpFlags,
     runStpVersion,
     runStpOpt,
+    runStpTangle,
     runDeps,
     run,
     runInOut,
@@ -104,7 +105,8 @@ data RunnableSetup = RunnableSetup
   { _runStpProfile :: Maybe RunProfile,
     _runStpOpt :: Maybe Text,
     _runStpFlags :: [Text],
-    _runStpVersion :: Maybe Text
+    _runStpVersion :: Maybe Text,
+    _runStpTangle :: Bool
   }
   deriving (Show, Eq, Ord)
 
@@ -124,7 +126,7 @@ makeLenses ''Runnable
 makePrisms ''RunArg
 
 instance Default RunnableSetup where
-  def = RunnableSetup Nothing Nothing [] Nothing
+  def = RunnableSetup Nothing Nothing [] Nothing False
 
 instance Semigroup RunnableSetup where
   r1 <> r2 =
@@ -132,7 +134,8 @@ instance Semigroup RunnableSetup where
       { _runStpProfile = r1 ^. runStpProfile <|> r2 ^. runStpProfile,
         _runStpOpt = r1 ^. runStpOpt <|> r2 ^. runStpOpt,
         _runStpFlags = r1 ^. runStpFlags <> r2 ^. runStpFlags,
-        _runStpVersion = r1 ^. runStpVersion <|> r2 ^. runStpVersion
+        _runStpVersion = r1 ^. runStpVersion <|> r2 ^. runStpVersion,
+        _runStpTangle = r1 ^. runStpTangle || r2 ^. runStpTangle
       }
 
 instance Monoid RunnableSetup where
@@ -161,14 +164,15 @@ noCompile code = ExeProc code Nothing
 runProc ::
   (MonadIO m) =>
   (RunArg -> m Text) ->
+  (Bool -> FilePath -> Text -> m ()) ->
   FilePath ->
   Runnable ->
   m (Maybe CreateProcess, CreateProcess)
-runProc resolveArg tmp rbl = do
+runProc resolveArg writeCode tmp rbl = do
   args <- mapM resolveArg $ rbl ^. runArgs
   let exePrc = mkExeProc (rbl ^. runExecutable) (rbl ^. runSetup) args (rbl ^. runType)
   let scriptPath = joinPath [tmp, exePrc ^. exeCode]
-  liftIO $ TIO.writeFile scriptPath $ rbl ^. runCode
+  writeCode (rbl ^. runSetup . runStpTangle) scriptPath (rbl ^. runCode)
   ev' <- M.fromList . fmap (T.pack *** T.pack) <$> liftIO getEnvironment
   ev'' <- mapM resolveArg $ rbl ^. runEnv
   let ev = M.union ev' ev''
@@ -503,12 +507,13 @@ runImpl ::
   Runnable ->
   FilePath ->
   (FilePath -> RunArg -> m Text) ->
+  ((RunArg -> m Text) -> Bool -> FilePath -> Text -> m ()) ->
   ConduitT () ByteString m () -> -- stdin
   ConduitT ByteString Void m a -> -- stdout
   ConduitT ByteString Void m b -> -- stderr
   m (ExitCode, a, b)
-runImpl rbl tmp resolveArg stdin stdout stderr = do
-  (mCompilePrc, prc) <- runProc (resolveArg tmp) tmp rbl
+runImpl rbl tmp resolveArg writeCode stdin stdout stderr = do
+  (mCompilePrc, prc) <- runProc (resolveArg tmp) (writeCode $ resolveArg tmp) tmp rbl
   compResult <- forM mCompilePrc $ \compilePrc ->
     sourceProcessWithStreams compilePrc (sourceFile "/dev/null") stdout stderr
   case compResult of
@@ -519,54 +524,58 @@ run ::
   (MonadUnliftIO m, MonadResource m) =>
   Runnable ->
   (FilePath -> RunArg -> m Text) ->
+  ((RunArg -> m Text) -> Bool -> FilePath -> Text -> m ()) ->
   ConduitT () ByteString m () -> -- stdin
   ConduitT ByteString Void m a -> -- stdout
   ConduitT ByteString Void m b -> -- stderr
   m (ExitCode, a, b)
-run rbl resolveArg stdin stdout stderr = withRunInIO $ \runInIO ->
+run rbl resolveArg writeCode stdin stdout stderr = withRunInIO $ \runInIO ->
   withSystemTempDirectory "korrvigs" $ \tmp ->
-    runInIO $ runImpl rbl tmp resolveArg stdin stdout stderr
+    runInIO $ runImpl rbl tmp resolveArg writeCode stdin stdout stderr
 
 runPipe ::
   (MonadUnliftIO m, MonadResource m) =>
   NonEmpty (Id, Runnable) ->
   (Id -> FilePath -> RunArg -> m Text) ->
+  ((RunArg -> m Text) -> Bool -> FilePath -> Text -> m ()) ->
   ConduitT () ByteString m () -> -- stdin
   ConduitT ByteString Void m a -> -- stdout
   m (Either ExitCode a) -- Return the exit code of the first failed runnable or the final value
-runPipe (rbl :| []) resolveArg stdin stdout = do
-  (exit, r) <- runInOut (rbl ^. _2) (resolveArg $ rbl ^. _1) stdin stdout
+runPipe (rbl :| []) resolveArg writeCode stdin stdout = do
+  (exit, r) <- runInOut (rbl ^. _2) (resolveArg $ rbl ^. _1) writeCode stdin stdout
   case exit of
     ExitSuccess -> pure $ Right r
     ExitFailure _ -> pure $ Left exit
-runPipe (rbl :| (nrbl : nrbls)) resolveArg stdin stdout = do
-  (exit, output) <- runInOut (rbl ^. _2) (resolveArg $ rbl ^. _1) stdin sinkLazy
+runPipe (rbl :| (nrbl : nrbls)) resolveArg writeCode stdin stdout = do
+  (exit, output) <- runInOut (rbl ^. _2) (resolveArg $ rbl ^. _1) writeCode stdin sinkLazy
   case exit of
     ExitFailure _ -> pure $ Left exit
-    ExitSuccess -> runPipe (nrbl :| nrbls) resolveArg (sourceLazy output) stdout
+    ExitSuccess -> runPipe (nrbl :| nrbls) resolveArg writeCode (sourceLazy output) stdout
 
 runInOut ::
   (MonadUnliftIO m, MonadResource m) =>
   Runnable ->
   (FilePath -> RunArg -> m Text) ->
+  ((RunArg -> m Text) -> Bool -> FilePath -> Text -> m ()) ->
   ConduitT () ByteString m () -> -- stdin
   ConduitT ByteString Void m a -> -- stdout
   m (ExitCode, a)
-runInOut rbl resolveArg stdin stdout =
-  (\(a, b, _) -> (a, b)) <$> run rbl resolveArg stdin stdout sinkNull
+runInOut rbl resolveArg writeCode stdin stdout =
+  (\(a, b, _) -> (a, b)) <$> run rbl resolveArg writeCode stdin stdout sinkNull
 
 runOut ::
   (MonadUnliftIO m, MonadResource m) =>
   Runnable ->
   (FilePath -> RunArg -> m Text) ->
+  ((RunArg -> m Text) -> Bool -> FilePath -> Text -> m ()) ->
   ConduitT ByteString Void m a -> -- stdout
   ConduitT ByteString Void m b -> -- stderr
   m (ExitCode, a, b)
-runOut rbl resolveArg stdout stderr = withRunInIO $ \runInIO -> do
+runOut rbl resolveArg writeCode stdout stderr = withRunInIO $ \runInIO -> do
   withSystemTempDirectory "korrvigs" $ \tmp -> runInIO $ do
     let stdin = case rbl ^. runStdIn of
           Just stdinV -> do
             stdinPath <- lift $ resolveArg tmp stdinV
             sourceFile $ T.unpack stdinPath
           Nothing -> sourceFile "/dev/null"
-    runImpl rbl tmp resolveArg stdin stdout stderr
+    runImpl rbl tmp resolveArg writeCode stdin stdout stderr

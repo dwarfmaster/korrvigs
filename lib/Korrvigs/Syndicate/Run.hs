@@ -171,6 +171,7 @@ runWithFilters settings dat flts = fromMaybeT (id, []) $ do
     runPipe
       ((view cmpEntry &&& view cmpRun) <$> comps)
       rec
+      writeTangleCode
       dat
       sink
 

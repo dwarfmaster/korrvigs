@@ -176,6 +176,7 @@ toRunnable :: Attr -> Text -> Maybe Runnable
 toRunnable attr code = do
   let classes = attr ^. attrClasses
   let attrDat = foldMap (uncurry parseAttrMtdt) $ M.toList $ attr ^. attrMtdt
+  let toTangle = elem "tangle" $ attr ^. attrClasses
   language <- foldr ((<|>) . lookupLanguage) Nothing classes
   tp <- attrDat ^. attrType <|> languageToType language
   pure $
@@ -186,7 +187,7 @@ toRunnable attr code = do
         _runArgs = fmap snd $ M.toList $ attrDat ^. attrArg,
         _runEnv = attrDat ^. attrEnv,
         _runStdIn = attrDat ^. attrStdIn,
-        _runSetup = attrDat ^. attrSetup
+        _runSetup = attrDat ^. attrSetup & runStpTangle .~ toTangle
       }
 
 updateRefInAttrData :: Id -> Maybe Id -> AttrData -> AttrData

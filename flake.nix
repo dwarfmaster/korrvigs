@@ -76,6 +76,7 @@
             hpkgs.diagrams-rasterific
             hpkgs.sqlite-simple
             hpkgs.xml-lens
+            hpkgs.regex-tdfa
           ]);
           languages.haskell.lsp.package = pkgs.haskell-language-server.override {supportedGhcVersions = [ghcVersion];};
 

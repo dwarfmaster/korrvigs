@@ -880,7 +880,7 @@ plainLink mtitle url = do
   (titleH, titleW) <- case mtitle of
     Just t -> compileInlines' t
     Nothing -> pure (toMarkup url, mempty)
-  pure (applyAttr (Attr.href $ textValue url) $ Html.a titleH, titleW)
+  pure (applyAttr (Attr.class_ "outgoing") $ applyAttr (Attr.href $ textValue url) $ Html.a titleH, titleW)
 
 resultWidget :: Id -> Text -> RunnableType -> RunnableResult -> Handler Widget
 resultWidget _ _ _ (ResultError err) =

@@ -40,6 +40,9 @@ a
   font-weight: bold
   text-decoration: none
 
+a.outgoing
+  font-weight: normal
+
 a:hover
   color: var(--base08)
 

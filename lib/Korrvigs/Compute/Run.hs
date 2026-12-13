@@ -147,8 +147,10 @@ resolveArg _ runRec tmpdir (ArgResult i cmp) =
       let tp = case result of
             ResultError _ -> RunError
             _ -> comp ^. cmpRun . runType
-      let filename = T.unpack $ unId i <> "_" <> cmp <> "." <> runTypeExt tp
-      let path = tmpdir </> filename
+      let dir = tmpdir </> T.unpack (unId i) </> "comp"
+      let filename = cmp <> "." <> runTypeExt tp
+      let path = dir </> T.unpack filename
+      liftIO $ createDirectoryIfMissing True dir
       liftIO $ LBS.writeFile path $ encodeToLBS result
       pure $ T.pack path
 resolveArg curId runRec tmpdir (ArgResultSame cmp) =

@@ -18,6 +18,7 @@ import Korrvigs.Note
 import Korrvigs.Note.Languages
 import Korrvigs.Web.Backend
 import Korrvigs.Web.Public.Crypto (mkPublic)
+import qualified Korrvigs.Web.Ressources as Rcs
 import Korrvigs.Web.Routes
 import Skylighting hiding (lookupSyntax)
 import Text.Blaze hiding ((!))
@@ -293,3 +294,19 @@ mkContactWidget contactId dat = do
     mkPlatform "bluesky" account = platformIcon "bluesky" account ("https://bluesky.app/profile/" <> account)
     mkPlatform "linkedin" account = platformIcon "linkedin" account ("https://linkedin.com/in/" <> account)
     mkPlatform _ _ = mempty
+
+andypfJsonWidget :: Route WebData -> Widget
+andypfJsonWidget url = do
+  Rcs.andypfJsonViewer StaticR
+  [whamlet|
+    <andypf-json-viewer
+      indent="2"
+      expanded="false"
+      theme="default-dark"
+      show-data-types="true"
+      show-toolbar="false"
+      expand-icon-type="arrow"
+      show-copy="true"
+      show-size="true"
+      data=@{url}>
+  |]

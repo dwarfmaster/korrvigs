@@ -177,6 +177,10 @@ mbtilesWidget file = do
               <$> bounds
         }
 
+jsonWidget :: File -> Handler Widget
+jsonWidget file =
+  pure $ Widgets.andypfJsonWidget $ EntryDownloadR $ WId $ file ^. fileEntry . entryName
+
 embed :: Int -> File -> Handler Widget
 embed _ file
   | file ^. fileStatus == FileAbsent = pure $ do
@@ -207,7 +211,8 @@ embed _ file = do
         ("model/gltf-binary" == mime, threeWidget True file),
         (mime == "application/x-viking", vikingWidget file),
         (hasModel mime, threeWidget False file),
-        (mime == "application/vnd.sqlite3" && takeExtension (file ^. filePath) == ".mbtiles", mbtilesWidget file)
+        (mime == "application/vnd.sqlite3" && takeExtension (file ^. filePath) == ".mbtiles", mbtilesWidget file),
+        (mime == "application/json", jsonWidget file)
       ]
 
 content :: File -> Handler Widget

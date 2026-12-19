@@ -926,3 +926,6 @@ resultWidget i cmp Model3D _ =
   ThreePipe.viewer $ EntryComputeNamedR (WId i) cmp "model.glb"
 resultWidget i cmp VectorDocument _ =
   pure $ embedPdf $ EntryComputeR (WId i) cmp
+resultWidget _ _ NixDerivation (ResultText txt) =
+  pure [whamlet|<pre>#{txt}</pre>|]
+resultWidget _ _ NixDerivation _ = pure mempty

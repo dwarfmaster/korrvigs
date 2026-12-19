@@ -29,6 +29,7 @@ data RunnableType
   | TabularCsv
   | Model3D
   | VectorDocument
+  | NixDerivation
   deriving (Show, Eq, Ord, Enum, Bounded)
 
 data RunnableKind = KindErr | KindText | KindBin | KindJson
@@ -62,6 +63,7 @@ runTypeKind ArbitraryText = KindText
 runTypeKind TabularCsv = KindText
 runTypeKind Model3D = KindBin
 runTypeKind VectorDocument = KindBin
+runTypeKind NixDerivation = KindText
 
 runTypeName :: RunnableType -> Text
 runTypeName RunError = "error"
@@ -73,6 +75,7 @@ runTypeName ArbitraryText = "text"
 runTypeName TabularCsv = "csv"
 runTypeName Model3D = "3d"
 runTypeName VectorDocument = "pdf"
+runTypeName NixDerivation = "derivation"
 
 runTypeExt :: RunnableType -> Text
 runTypeExt RunError = "log"
@@ -84,6 +87,7 @@ runTypeExt ArbitraryText = "txt"
 runTypeExt TabularCsv = "csv"
 runTypeExt Model3D = "glb"
 runTypeExt VectorDocument = "pdf"
+runTypeExt NixDerivation = "txt"
 
 parseTypeName :: Text -> Maybe RunnableType
 parseTypeName =

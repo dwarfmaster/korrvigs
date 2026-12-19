@@ -4,6 +4,20 @@ function removeAllChilds(node) {
   }
 }
 
+function mtdtMkViewerFor(url) {
+  let elem = document.createElement("andypf-json-viewer");
+  elem.setAttribute("indent", 2);
+  elem.setAttribute("expanded", false);
+  elem.setAttribute("theme", "default-dark");
+  elem.setAttribute("show-data-types", true);
+  elem.setAttribute("show-toolbar", false);
+  elem.setAttribute("expand-icon-type", "arrow");
+  elem.setAttribute("show-copy", true);
+  elem.setAttribute("show-size", true);
+  elem.setAttribute("data", url);
+  return elem;
+}
+
 function mtdtSetupConfirmButton(newButton, oldButton, key, keyInput, valInput) {
   newButton.addEventListener("click", function() {
     const nkey = keyInput.value
@@ -13,7 +27,7 @@ function mtdtSetupConfirmButton(newButton, oldButton, key, keyInput, valInput) {
     keyTD.textContent = nkey
     let valTD = valInput.parentElement
     removeAllChilds(valTD)
-    valTD.textContent = JSON.stringify(nval)
+    let table = valTD.parentElement.parentElement.parentElement
     const buttonTD = newButton.parentElement
     removeAllChilds(buttonTD)
     buttonTD.appendChild(oldButton)
@@ -24,6 +38,8 @@ function mtdtSetupConfirmButton(newButton, oldButton, key, keyInput, valInput) {
       headers: {
         "Content-Type": "application/json; charset=utf-8"
       }
+    }).then(() => { 
+      valTD.appendChild(mtdtMkViewerFor(table.getAttribute("korr-url") + "?key=" + nkey));
     })
   })
 }

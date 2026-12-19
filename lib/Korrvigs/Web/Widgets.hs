@@ -295,8 +295,8 @@ mkContactWidget contactId dat = do
     mkPlatform "linkedin" account = platformIcon "linkedin" account ("https://linkedin.com/in/" <> account)
     mkPlatform _ _ = mempty
 
-andypfJsonWidget :: Route WebData -> Widget
-andypfJsonWidget url = do
+andypfJsonWidgetPlain :: Text -> Widget
+andypfJsonWidgetPlain url = do
   Rcs.andypfJsonViewer StaticR
   [whamlet|
     <andypf-json-viewer
@@ -308,5 +308,10 @@ andypfJsonWidget url = do
       expand-icon-type="arrow"
       show-copy="true"
       show-size="true"
-      data=@{url}>
+      data=#{url}>
   |]
+
+andypfJsonWidget :: Route WebData -> Widget
+andypfJsonWidget url = do
+  render <- getUrlRender
+  andypfJsonWidgetPlain $ render url

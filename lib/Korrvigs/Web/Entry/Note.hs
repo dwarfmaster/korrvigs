@@ -715,7 +715,7 @@ compileHead entry n hdId t edit editFirst openEdit task checks subL enableEdit (
       maybe mempty (timeIcon "scheduled") $ tsk ^? _Just . tskScheduled . _Just
     timeIcon :: Text -> ZonedTime -> Widget
     timeIcon ic tm =
-      let time = formatTime defaultTimeLocale "%R, %A %d, %B" tm
+      let time = formatTime defaultTimeLocale "%R, %A %d, %B %Y" tm
        in [whamlet|
         <img .icon .hdicon src=@{StaticR (StaticRoute ["icons", ic <> ".png"] [])} title=#{time}>
       |]

@@ -327,7 +327,15 @@ bkCollection :: (Applicative f) => Text -> ((Collection, Text, [CollectionItem])
 bkCollection nm = bkCollections . filtered ((== nm) . view _2)
 
 bkNamedSub :: (Applicative f) => Text -> (Header -> f Header) -> Block -> f Block
-bkNamedSub i = bkSubBlocks . _Sub . filtered ((== i) . view (hdAttr . attrId))
+bkNamedSub i hf = block $ multiplate plt
+  where
+    subImpl hd | hd ^. hdAttr . attrId == i = hf hd
+    subImpl hd = (hdContent . each $ bkNamedSub i hf) hd
+    plt =
+      purePlate
+        { block = bkNamedSub i hf,
+          header = subImpl
+        }
 
 bkNamedCode :: (Applicative f) => Text -> ((Attr, Text) -> f (Attr, Text)) -> Block -> f Block
 bkNamedCode i = bkSubBlocks . _CodeBlock . filtered ((== i) . view (_1 . attrId))

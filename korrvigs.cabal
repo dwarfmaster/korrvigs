@@ -405,6 +405,6 @@ test-suite korrvigs-test
   hs-source-dirs:   test
   main-is:          Main.hs
   build-depends:
-    , base          ^>=4.20.2.0
+    , base          ^>=4.21.3.0
     , HUnit         ^>=1.6.2.0
     , korrvigs-lib

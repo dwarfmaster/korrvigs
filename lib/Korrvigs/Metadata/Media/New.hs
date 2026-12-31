@@ -51,7 +51,7 @@ data NewMedia = NewMedia
 makeLenses ''NewMedia
 
 data DispatcherData
-  = DispatcherSuccess (NewEntry -> NewEntry)
+  = DispatcherSuccess (Note.NewNote -> Note.NewNote)
   | DispatcherSkip
   | DispatcherFail Text
 
@@ -63,47 +63,56 @@ instance Semigroup DispatcherData where
 instance Monoid DispatcherData where
   mempty = DispatcherSkip
 
-mkDispatcher :: (MonadKorrvigs m) => Text -> (Text -> m (Maybe a)) -> (a -> m (Maybe (NewEntry -> NewEntry))) -> Text -> m DispatcherData
-mkDispatcher lbl parser extractor txt =
+mkDispatcher ::
+  (MonadKorrvigs m) =>
+  (md -> Note.NewNote -> Note.NewNote) ->
+  Text ->
+  (Text -> m (Maybe a)) ->
+  (a -> m (Maybe md)) ->
+  Text ->
+  m DispatcherData
+mkDispatcher liftMd lbl parser extractor txt =
   parser txt >>= \case
     Nothing -> pure DispatcherSkip
     Just parsed ->
       $(withLogContext) msg $
         extractor parsed >>= \case
           Nothing -> $(logTrace) (MiscEvent "Fail") >> pure (DispatcherFail lbl)
-          Just med -> $(logTrace) (MiscEvent "Success") >> pure (DispatcherSuccess med)
+          Just med -> $(logTrace) (MiscEvent "Success") >> pure (DispatcherSuccess $ liftMd med)
   where
     msg = "Running extractor " <> lbl <> " for " <> txt
 
-dispatchMedia :: (MonadKorrvigs m) => NewMedia -> m (NewEntry -> NewEntry)
+dispatchMedia :: (MonadKorrvigs m) => NewMedia -> m (Note.NewNote -> Note.NewNote)
 dispatchMedia nm = do
   dispatch <- sequence dispatchers
   case fold dispatch of
     DispatcherSuccess md -> pure md
     DispatcherSkip ->
       pure $
-        setMtdtValueLazy MediaMtdt (fromMaybe Blogpost $ nm ^. nmType)
-          . setMtdtValueLazy Url (nm ^. nmInput)
+        Note.nnEntry
+          %~ setMtdtValueLazy MediaMtdt (fromMaybe Blogpost $ nm ^. nmType)
+            . setMtdtValueLazy Url (nm ^. nmInput)
     DispatcherFail lbl -> do
       $logError $ MiscEvent $ "Failed to import from " <> lbl
       throwM $ KMiscError $ "Failed to import from " <> lbl
   where
     dispatchers =
       ($ (nm ^. nmInput))
-        <$> [ mkDispatcher "OpenLibrary" (pure . OL.parseQuery) OL.queryOpenLibrary,
-              mkDispatcher "MangaUpdates" (pure . MU.isMangaUpdates) MU.queryMangaUpdates,
-              mkDispatcher "Arxiv" (pure . AR.parseQuery) AR.queryArxiv,
-              mkDispatcher "Steam" (pure . Steam.parseQuery) Steam.querySteam,
-              mkDispatcher "GitHub" (pure . GH.parseQuery) GH.queryGitHub,
-              mkDispatcher "Hackernews" (pure . HN.parseQuery) HN.queryHN,
-              mkDispatcher "OMDB" (pure . OMDB.parseQuery) OMDB.queryOMDB,
-              mkDispatcher "IGDB" (pure . IGDB.parseQuery) IGDB.queryIGDB,
-              mkDispatcher "MusicBrainz" (pure . MB.parseQuery) MB.queryMB,
-              mkDispatcher "Youtube" (pure . Yt.parseQuery) Yt.queryYoutube,
-              mkDispatcher "IETF" (pure . IETF.parseQuery) IETF.queryIETF,
-              mkDispatcher "BoardGameGeek" (pure . BGG.parseQuery) BGG.queryBoardGameGeek,
-              mkDispatcher "BibTeX/RIS" Pd.importRef (pure . Just)
+        <$> [ mkDispatcher liftNE "OpenLibrary" (pure . OL.parseQuery) OL.queryOpenLibrary,
+              mkDispatcher liftNE "MangaUpdates" (pure . MU.isMangaUpdates) MU.queryMangaUpdates,
+              mkDispatcher liftNE "Arxiv" (pure . AR.parseQuery) AR.queryArxiv,
+              mkDispatcher liftNE "Steam" (pure . Steam.parseQuery) Steam.querySteam,
+              mkDispatcher liftNE "GitHub" (pure . GH.parseQuery) GH.queryGitHub,
+              mkDispatcher liftNE "Hackernews" (pure . HN.parseQuery) HN.queryHN,
+              mkDispatcher liftNE "OMDB" (pure . OMDB.parseQuery) OMDB.queryOMDB,
+              mkDispatcher liftNE "IGDB" (pure . IGDB.parseQuery) IGDB.queryIGDB,
+              mkDispatcher liftNE "MusicBrainz" (pure . MB.parseQuery) MB.queryMB,
+              mkDispatcher liftNE "Youtube" (pure . Yt.parseQuery) Yt.queryYoutube,
+              mkDispatcher liftNE "IETF" (pure . IETF.parseQuery) IETF.queryIETF,
+              mkDispatcher liftNE "BoardGameGeek" (pure . BGG.parseQuery) BGG.queryBoardGameGeek,
+              mkDispatcher liftNE "BibTeX/RIS" Pd.importRef (pure . Just)
             ]
+    liftNE = (Note.nnEntry %~)
 
 prepareNewMedia :: (MonadKorrvigs m) => NewMedia -> m Note.NewNote
 prepareNewMedia nm = $(withLogContext) "Prepare new media" $ do
@@ -111,10 +120,11 @@ prepareNewMedia nm = $(withLogContext) "Prepare new media" $ do
     Nothing -> pure mempty
     Just _ -> Dl.downloadInformation $ nm ^. nmInput
   md <- dispatchMedia nm
-  let ne = md (appEndo fromUrl $ nm ^. nmEntry)
-  let tp = fromMaybe Blogpost $ ne ^? neMtdt . at (mtdtName MediaMtdt) . _Just . _JSON
-  let title = fromMaybe (medTxt tp <> " " <> nm ^. nmInput) $ ne ^. neTitle
-  pure $ Note.NewNote (setTask tp ne) title (isNothing $ ne ^. neTitle) True True []
+  let ne = appEndo fromUrl $ nm ^. nmEntry
+  let nn = md $ Note.NewNote ne "" True True True []
+  let tp = fromMaybe Blogpost $ nn ^? Note.nnEntry . neMtdt . at (mtdtName MediaMtdt) . _Just . _JSON
+  let title = if T.null (nn ^. Note.nnTitle) then medTxt tp <> " " <> nm ^. nmInput else nn ^. Note.nnTitle
+  pure $ nn & Note.nnTitle .~ title & Note.nnEntry %~ setTask tp
   where
     setTask :: MediaType -> NewEntry -> NewEntry
     setTask tp | inhibitTask tp = id

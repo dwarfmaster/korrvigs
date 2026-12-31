@@ -6,6 +6,7 @@ import Control.Monad
 import Control.Monad.IO.Class
 import Data.Aeson
 import Data.Foldable.Extra (firstJustM)
+import Data.Functor (($>))
 import qualified Data.Map as M
 import Data.Maybe
 import Data.Set (Set)
@@ -56,7 +57,7 @@ importOrgFileAt i loc org =
 importOrgFileImpl :: (MonadKorrvigs m) => Either (Id, SubLoc) NE.NewEntry -> FilePath -> m Id
 importOrgFileImpl entrySpec org = do
   -- Load org file
-  contentE <- liftIO $ (try $ TIO.readFile org :: IO (Either SomeException Text))
+  contentE <- liftIO (try $ TIO.readFile org :: IO (Either SomeException Text))
   content <- throwEither (\e -> KMiscError . T.pack $ "IO error: " <> show e) contentE
   fileE <- liftIO $ runIO $ readOrg def $ insertOptions content
   file@(Pandoc meta _) <- throwEither (\e -> KMiscError . T.pack $ "Pandoc error: " <> show e) fileE
@@ -73,7 +74,8 @@ importOrgFileImpl entrySpec org = do
                 NN._nnTitle = title,
                 NN._nnTitleOverride = False,
                 NN._nnIgnoreUrl = True,
-                NN._nnAllowDuplicateTitle = True
+                NN._nnAllowDuplicateTitle = True,
+                NN._nnContent = []
               }
       NN.new nnote
   entry <- load i >>= throwMaybe (KCantLoad i "Failed to load newly created note")
@@ -166,12 +168,12 @@ importAttachments _ _ _ inl = pure inl
 
 taskP :: (Stream s m Char) => ParsecT s u m TaskStatus
 taskP =
-  (ts "TASK" *> pure TaskTodo)
-    <|> (ts "NEXT" *> pure TaskImportant)
-    <|> (ts "WAITING" *> pure TaskBlocked)
-    <|> (ts "STARTED" *> pure TaskOngoing)
-    <|> (ts "DONE" *> pure TaskDone)
-    <|> (ts "DONT" *> pure TaskDont)
+  (ts "TASK" $> TaskTodo)
+    <|> (ts "NEXT" $> TaskImportant)
+    <|> (ts "WAITING" $> TaskBlocked)
+    <|> (ts "STARTED" $> TaskOngoing)
+    <|> (ts "DONE" $> TaskDone)
+    <|> (ts "DONT" $> TaskDont)
   where
     ts = P.try . string
 
@@ -247,7 +249,7 @@ fixDefs :: A.Block -> A.Block
 fixDefs (A.DefinitionList defs) = A.BulletList $ defToItem <$> defs
   where
     defToItem :: ([A.Inline], [[A.Block]]) -> [A.Block]
-    defToItem (it, [(A.Para df : dfs)]) =
-      [A.Para ([A.Styled A.Emph it, A.Plain ": "] ++ df)] ++ dfs
-    defToItem (it, dfs) = [A.Para [A.Styled A.Emph it, A.Plain ":"]] ++ mconcat dfs
+    defToItem (it, [A.Para df : dfs]) =
+      A.Para ([A.Styled A.Emph it, A.Plain ": "] ++ df) : dfs
+    defToItem (it, dfs) = A.Para [A.Styled A.Emph it, A.Plain ":"] : mconcat dfs
 fixDefs bk = bk

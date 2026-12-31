@@ -179,7 +179,8 @@ newFrom vcard abook etag davref = do
             _nnTitle = nm,
             _nnTitleOverride = False,
             _nnIgnoreUrl = True,
-            _nnAllowDuplicateTitle = True
+            _nnAllowDuplicateTitle = True,
+            _nnContent = []
           }
   i <- lift $ new nnote
   entry <- hoistLift $ load i

@@ -6,6 +6,7 @@ module Korrvigs.Note.New
     nnTitleOverride,
     nnIgnoreUrl,
     nnAllowDuplicateTitle,
+    nnContent,
     moveFile,
   )
 where
@@ -53,7 +54,8 @@ data NewNote = NewNote
     _nnTitle :: Text,
     _nnTitleOverride :: Bool,
     _nnIgnoreUrl :: Bool,
-    _nnAllowDuplicateTitle :: Bool
+    _nnAllowDuplicateTitle :: Bool,
+    _nnContent :: [Block]
   }
 
 makeLenses ''NewNote
@@ -110,7 +112,7 @@ create note = do
   let doc =
         Document
           { _docMtdt = mtdt,
-            _docContent = initContent mtdt,
+            _docContent = initContent mtdt <> note ^. nnContent,
             _docTitle = title,
             _docRefTo = S.empty,
             _docChecks = def,

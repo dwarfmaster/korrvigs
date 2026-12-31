@@ -114,7 +114,7 @@ prepareNewMedia nm = $(withLogContext) "Prepare new media" $ do
   let ne = md (appEndo fromUrl $ nm ^. nmEntry)
   let tp = fromMaybe Blogpost $ ne ^? neMtdt . at (mtdtName MediaMtdt) . _Just . _JSON
   let title = fromMaybe (medTxt tp <> " " <> nm ^. nmInput) $ ne ^. neTitle
-  pure $ Note.NewNote (setTask tp ne) title (isNothing $ ne ^. neTitle) True True
+  pure $ Note.NewNote (setTask tp ne) title (isNothing $ ne ^. neTitle) True True []
   where
     setTask :: MediaType -> NewEntry -> NewEntry
     setTask tp | inhibitTask tp = id

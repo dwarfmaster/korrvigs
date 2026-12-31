@@ -125,6 +125,7 @@ runNewNote nnote tgt = do
           False
           False
           False
+          []
   i <- NNote.new settings
   mkReaction tgt "new note" i
 

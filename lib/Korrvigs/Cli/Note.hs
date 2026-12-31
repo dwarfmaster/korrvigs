@@ -83,6 +83,7 @@ parser' =
                             <*> switch (long "allow-override" <> help "If a url is present, use the title extracted from this URL instead")
                             <*> pure False
                             <*> pure False
+                            <*> pure []
                         )
                 )
                   <**> helper
@@ -231,7 +232,8 @@ run (Attach note isPath cmd) =
                     _nnEntry = def & neParents .~ [i],
                     _nnTitleOverride = False,
                     _nnIgnoreUrl = False,
-                    _nnAllowDuplicateTitle = False
+                    _nnAllowDuplicateTitle = False,
+                    _nnContent = []
                   }
           ni <- new options
           liftIO $ putStrLn $ unId ni

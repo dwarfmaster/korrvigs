@@ -102,7 +102,7 @@ knownLanguages =
     l "csv" "csv" (j PlainCsv) n n,
     l "dhall" "dhall" (j Dhall) n n,
     -- Misc
-    l "nix" "nix" (j NixData) (j "nix") (j "Nix"),
+    l "nix" "nix" (j Nix) (j "nix") (j "Nix"),
     l "mysql" "sql" n (j "mysql") (j "SQL (MySQL)"),
     l "pgsql" "pgsql" n (j "pgsql") (j "SQL (PostgreSQL)"),
     l "text" "txt" (j PlainText) (j "text") n

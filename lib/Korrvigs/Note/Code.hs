@@ -170,7 +170,6 @@ languageToType PlainJson = Just ArbitraryJson
 languageToType PlainCsv = Just TabularCsv
 languageToType PlainText = Just ArbitraryText
 languageToType Graphviz = Just VectorGraphic
-languageToType NixData = Just ArbitraryJson
 languageToType Dhall = Just ArbitraryJson
 languageToType LaTeX = Just VectorDocument
 languageToType ConTeXt = Just VectorDocument

@@ -66,7 +66,7 @@ data Executable
   | Graphviz
   | CLang
   | CPPLang
-  | NixData
+  | Nix
   | Python
   | MatPlotLibPlot
   | Lua
@@ -223,7 +223,7 @@ mkExeProc CPPLang stp' args _ = mkCLikeBuildScript cfg "g++" stp "code.cpp" args
   where
     cfg = (onDebug ["-g"], singleton . ("-O" <>), singleton . ("-std=" <>))
     stp = stp' & runStpVersion %~ Just . fromMaybe "c++23"
-mkExeProc NixData stp args _ =
+mkExeProc Nix stp args tp =
   ExeProc
     { _exeCode = "data.nix",
       _exeCompileScript =
@@ -233,11 +233,14 @@ mkExeProc NixData stp args _ =
       import ./data.nix $nixArgs
       EOF
     |],
-      _exeRun = procArgs "nix" stp ["eval", "--impure", "--json", "--file", "eval.nix"]
+      _exeRun = procArgs "nix" stp $ ["eval", "--impure"] <> tpArgs <> ["--file", "eval.nix"]
     }
   where
     nixArgs = T.intercalate " " $ nixEscape <$> args
     nixEscape arg = "\"" <> T.replace "\"" "\\\"" (T.replace "\\" "\\\\" arg) <> "\""
+    tpArgs = case tp of
+      ArbitraryJson -> ["--json"]
+      _ -> []
 mkExeProc Python stp args _ =
   noCompile "code.py" $ procArgs "python3" stp $ "code.py" : args
 mkExeProc MatPlotLibPlot stp args tp =
@@ -462,7 +465,7 @@ hashRunnable hashEntry hashComp hashInput hashCode curId rbl = fmap doHash . exe
     buildExe Graphviz = stringUtf8 "graphviz"
     buildExe CLang = stringUtf8 "c"
     buildExe CPPLang = stringUtf8 "cpp"
-    buildExe NixData = stringUtf8 "nix"
+    buildExe Nix = stringUtf8 "nix"
     buildExe Python = stringUtf8 "python"
     buildExe MatPlotLibPlot = stringUtf8 "mathplotlib"
     buildExe Lua = stringUtf8 "lua"

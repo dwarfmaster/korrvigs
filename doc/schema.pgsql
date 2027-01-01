@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS entries_ref_to (
 );
 
 DO $$ BEGIN
-  CREATE TYPE RUNNABLETYPE AS ENUM ('error', 'image', 'graphic', 'vector', 'json', 'text', 'csv', '3d', 'pdf');
+  CREATE TYPE RUNNABLETYPE AS ENUM ('error', 'image', 'graphic', 'vector', 'json', 'text', 'csv', '3d', 'pdf', 'derivation');
 EXCEPTION
   WHEN duplicate_object THEN null;
 END $$;

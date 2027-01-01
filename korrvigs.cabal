@@ -148,6 +148,7 @@ library korrvigs-lib
     Korrvigs.Metadata.Media.Arxiv
     Korrvigs.Metadata.Media.BoardGameGeek
     Korrvigs.Metadata.Media.Export
+    Korrvigs.Metadata.Media.FanFicFare
     Korrvigs.Metadata.Media.GitHub
     Korrvigs.Metadata.Media.Hackernews
     Korrvigs.Metadata.Media.IETF

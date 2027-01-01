@@ -23,6 +23,7 @@ import Korrvigs.Metadata
 import Korrvigs.Metadata.Media
 import qualified Korrvigs.Metadata.Media.Arxiv as AR
 import qualified Korrvigs.Metadata.Media.BoardGameGeek as BGG
+import qualified Korrvigs.Metadata.Media.FanFicFare as FFF
 import qualified Korrvigs.Metadata.Media.GitHub as GH
 import qualified Korrvigs.Metadata.Media.Hackernews as HN
 import qualified Korrvigs.Metadata.Media.IETF as IETF
@@ -110,6 +111,7 @@ dispatchMedia nm = do
               mkDispatcher liftNE "Youtube" (pure . Yt.parseQuery) Yt.queryYoutube,
               mkDispatcher liftNE "IETF" (pure . IETF.parseQuery) IETF.queryIETF,
               mkDispatcher liftNE "BoardGameGeek" (pure . BGG.parseQuery) BGG.queryBoardGameGeek,
+              mkDispatcher id "FanFicFare" (pure . FFF.parseQuery) FFF.queryFFF,
               mkDispatcher liftNE "BibTeX/RIS" Pd.importRef (pure . Just)
             ]
     liftNE = (Note.nnEntry %~)

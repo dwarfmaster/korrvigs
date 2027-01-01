@@ -10,6 +10,7 @@ import Data.Time
 import Korrvigs.Entry
 import Korrvigs.Metadata
 import Korrvigs.Metadata.Contact
+import Korrvigs.Metadata.TH
 import Korrvigs.Metadata.Task
 import Korrvigs.Monad
 import Korrvigs.Note.Loc
@@ -24,10 +25,13 @@ import Opaleye hiding (not, null)
 import Yesod hiding (Attr, Field)
 import Yesod.Static
 
+mkMtdt "StickyMtdt" "sticky" [t|Bool|]
+
 data TimeEventKind
   = Anniversary
   | ScheduledTask
   | DeadlineTask
+  | Calendar
 
 -- The two times must be less than one year appart
 birthdayTimeEvents :: Day -> Day -> Handler [(TimeEventKind, Day, Widget)]
@@ -141,6 +145,29 @@ scheduledEvents = taskEvents ScheduledTask "scheduled for" (view noteTaskSchedul
     selTime scheduled startTime _ = do
       where_ $ scheduled .<= addInterval startTime (sqlInterval $ CalendarDiffTime 0 (2 * nominalDay))
 
+-- Select all entries with time and duration and sticky mtdt that intersect the
+-- given range
+calendarEvents :: Day -> Day -> Handler [(TimeEventKind, Day, Widget)]
+calendarEvents start end = do
+  tz <- liftIO getCurrentTimeZone
+  ids <- rSelect $ do
+    entry <- selectTable entriesTable
+    void $ baseSelectMtdt StickyMtdt $ entry ^. sqlEntryId
+    dt <- fromNullableSelect $ pure $ entry ^. sqlEntryDate
+    dur <- fromNullableSelect $ pure $ entry ^. sqlEntryDuration
+    where_ $ addInterval dt dur .>= sqlCmpDay tz start 0
+    where_ $ dt .<= sqlCmpDay tz end 23
+    pure (entry ^. sqlEntryName, entry ^. sqlEntryTitle, dt)
+  pure $ prepEvent <$> ids
+  where
+    sqlCmpDay tz day hr =
+      sqlZonedTime $ ZonedTime (LocalTime day (TimeOfDay hr 0 0)) tz
+    prepEvent :: (Id, Maybe Text, ZonedTime) -> (TimeEventKind, Day, Widget)
+    prepEvent (i, title, dt) = (Calendar, zonedDay dt, prepWidget i title)
+    prepWidget :: Id -> Maybe Text -> Widget
+    prepWidget i Nothing = [whamlet|<a href=@{EntryR $ WId i}>#{"@" <> unId i}</a>|]
+    prepWidget i (Just t) = [whamlet|<a href=@{EntryR $ WId i}>#{t}</a>|]
+
 timeWidget :: [(TimeEventKind, Day, Widget)] -> Handler Widget
 timeWidget timeEvents = do
   currentDay <- utctDay <$> liftIO getCurrentTime
@@ -169,6 +196,7 @@ timeWidget timeEvents = do
     kdWidget Anniversary = mkIcon "birthday"
     kdWidget ScheduledTask = mkIcon "scheduled"
     kdWidget DeadlineTask = mkIcon "deadline"
+    kdWidget Calendar = mkIcon "calendar"
     mkIcon :: Text -> Widget
     mkIcon ic = [whamlet|<img .icon src=@{StaticR (StaticRoute ["icons", ic <> ".png"] [])}>|]
 
@@ -178,7 +206,8 @@ timeEventsWidget startDay endDay = do
   bdays <- birthdayTimeEvents startDay endDay
   deadlines <- deadlineEvents startDay endDay
   scheduleds <- scheduledEvents startDay endDay
-  let allEvents = mconcat [bdays, deadlines, scheduleds]
+  calendar <- calendarEvents startDay endDay
+  let allEvents = mconcat [bdays, deadlines, scheduleds, calendar]
   case allEvents of
     [] -> pure Nothing
     _ -> Just <$> timeWidget allEvents

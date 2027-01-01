@@ -167,6 +167,7 @@ in
     ${magick} ${./ressources/icons/birthday.png} -fill "${theme.base05}" -opaque black PNG32:- > $out/icons/birthday.png
     ${magick} ${./ressources/icons/scheduled.png} -fill "${theme.base05}" -opaque black PNG32:- > $out/icons/scheduled.png
     ${magick} ${./ressources/icons/deadline.png} -fill "${theme.base05}" -opaque black PNG32:- > $out/icons/deadline.png
+    ${magick} ${./ressources/icons/calendar.png} -fill "${theme.base05}" -opaque black PNG32:- > $out/icons/calendar.png
 
     mkdir $out/platforms
     ln -s ${./ressources/icons/platforms/github.png} $out/platforms/github.png

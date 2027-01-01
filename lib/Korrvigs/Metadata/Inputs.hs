@@ -199,7 +199,7 @@ updatePlainUrl input = fromMaybeT input $ do
 -- Download a plain url to a nix store path
 
 mkInputName :: Id -> Text -> Text
-mkInputName i nm = unId i <> "-" <> nm
+mkInputName i nm = T.replace ":" "_" (unId i) <> "-" <> nm
 
 storeInputImpl :: (MonadKorrvigs m) => Text -> Text -> Bool -> MaybeT m Text
 storeInputImpl nm plainUrl unpack = do

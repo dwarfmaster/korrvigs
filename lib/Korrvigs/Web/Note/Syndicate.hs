@@ -80,11 +80,16 @@ getData onlyUnread mtag i = do
   loadedSyns <- fmap mconcat $ forM docSyns $ \(tag, _, _, synIds) -> do
     syns <- resolveSyndicate synIds
     pure $ (tag,) . (_3 %~ \s -> let e = s ^. synEntry in (e ^. entryName, e ^. entryId)) <$> syns
+  let docCols = doc ^.. docContent . each . bkSubBlocks . _Collection
+  loadedCols <- fmap mconcat $ forM docCols $ \(_, tag, colItems) -> do
+    syns <- resolveSyndicateCol colItems
+    pure $ (tag,) . (_3 %~ \s -> let e = s ^. synEntry in (e ^. entryName, e ^. entryId)) <$> syns
+  let loaded = loadedSyns <> loadedCols
   let syndicates =
         filter synFilter $
           fmap doGroup $
             NE.groupBy (\(_, s1) (_, s2) -> s1 == s2) $
-              sortBy (\(_, s1) (_, s2) -> compare s1 s2) loadedSyns
+              sortBy (\(_, s1) (_, s2) -> compare s1 s2) loaded
   rSelect $ orderBy (descNullsFirst (view _9)) $ do
     (synParentId, synTitle :: FieldNullable SqlText, synId, sqlI, tags) <- values $ (\((parentId, title, (synId, sqlI)), tags) -> (sqlId parentId, toFields title, sqlId synId, sqlInt4 sqlI, sqlArray sqlStrictText tags)) <$> syndicates
     item <- limit 10 $ orderBy (desc (view sqlSynItSequence)) $ do

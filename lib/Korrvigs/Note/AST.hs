@@ -343,6 +343,9 @@ bkNamedCode i = bkSubBlocks . _CodeBlock . filtered ((== i) . view (_1 . attrId)
 bkNamedSyn :: (Applicative f) => Text -> ((Text, Bool, Maybe Int, [(Id, Maybe Text)]) -> f (Text, Bool, Maybe Int, [(Id, Maybe Text)])) -> Block -> f Block
 bkNamedSyn i = bkSubBlocks . _Syndicate . filtered ((== i) . view _1)
 
+bkNamedCol :: (Applicative f) => Text -> ((Collection, Text, [CollectionItem]) -> f (Collection, Text, [CollectionItem])) -> Block -> f Block
+bkNamedCol i = bkSubBlocks . _Collection . filtered ((== i) . view _2)
+
 splitStartingParagraph :: [Block] -> ([Block], [Block])
 splitStartingParagraph = span (not . isSub)
   where
